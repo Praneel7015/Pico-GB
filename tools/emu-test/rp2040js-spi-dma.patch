@@ -1,0 +1,108 @@
+diff --git a/src/peripherals/spi.ts b/src/peripherals/spi.ts
+index c2331d2..6884619 100644
+--- a/src/peripherals/spi.ts
++++ b/src/peripherals/spi.ts
+@@ -1,5 +1,6 @@
+ import { RP2040 } from '../rp2040';
+ import { FIFO } from '../utils/fifo';
++import { DREQChannel } from './dma';
+ import { BasePeripheral, Peripheral } from './peripheral';
+ 
+ const SSPCR0 = 0x000; // Control register 0, SSPCR0 on page 3-4
+@@ -58,6 +59,11 @@ const SSPRXINTR = 1 << 2;
+ const SSPRTINTR = 1 << 1;
+ const SSPRORINTR = 1 << 0;
+ 
++export interface ISPIDMAChannels {
++  rx: DREQChannel;
++  tx: DREQChannel;
++}
++
+ export class RPSPI extends BasePeripheral implements Peripheral {
+   readonly rxFIFO = new FIFO(8);
+   readonly txFIFO = new FIFO(8);
+@@ -105,8 +111,31 @@ export class RPSPI extends BasePeripheral implements Peripheral {
+     return this.rp2040.clkPeri / (this.clockDivisor * (1 + scr));
+   }
+ 
+-  constructor(rp2040: RP2040, name: string, readonly irq: number) {
++  private updateDMATx() {
++    if (this.txFIFO.full) {
++      this.rp2040.dma.clearDREQ(this.dreq.tx);
++    } else {
++      this.rp2040.dma.setDREQ(this.dreq.tx);
++    }
++  }
++
++  private updateDMARx() {
++    if (this.rxFIFO.empty) {
++      this.rp2040.dma.clearDREQ(this.dreq.rx);
++    } else {
++      this.rp2040.dma.setDREQ(this.dreq.rx);
++    }
++  }
++
++  constructor(
++    rp2040: RP2040,
++    name: string,
++    readonly irq: number,
++    readonly dreq: ISPIDMAChannels,
++  ) {
+     super(rp2040, name);
++    this.updateDMATx();
++    this.updateDMARx();
+   }
+ 
+   private doTX() {
+@@ -148,6 +177,9 @@ export class RPSPI extends BasePeripheral implements Peripheral {
+     if (this.intStatus !== prevStatus) {
+       this.checkInterrupts();
+     }
++
++    this.updateDMATx();
++    this.updateDMARx();
+   }
+ 
+   readUint32(offset: number) {
+@@ -211,7 +243,8 @@ export class RPSPI extends BasePeripheral implements Peripheral {
+         return;
+       case SSPDR:
+         if (!this.txFIFO.full) {
+-          this.txFIFO.push(value);
++          // decoded with respect to SSPCR0.DSS
++          this.txFIFO.push(value & ((1 << this.dataBits) - 1));
+           this.doTX();
+           this.fifosUpdated();
+         }
+diff --git a/src/rp2040.ts b/src/rp2040.ts
+index f8caf54..bdfb50f 100644
+--- a/src/rp2040.ts
++++ b/src/rp2040.ts
+@@ -5,7 +5,7 @@ import { GPIOPin } from './gpio-pin';
+ import { IRQ } from './irq';
+ import { RPADC } from './peripherals/adc';
+ import { RPClocks } from './peripherals/clocks';
+-import { RPDMA } from './peripherals/dma';
++import { DREQChannel, RPDMA } from './peripherals/dma';
+ import { RPI2C } from './peripherals/i2c';
+ import { RPIO } from './peripherals/io';
+ import { RPPADS } from './peripherals/pads';
+@@ -61,7 +61,6 @@ export class RP2040 {
+ 
+   readonly uart = [new RPUART(this, 'UART0', IRQ.UART0), new RPUART(this, 'UART1', IRQ.UART1)];
+   readonly i2c = [new RPI2C(this, 'I2C0', IRQ.I2C0), new RPI2C(this, 'I2C1', IRQ.I2C1)];
+-  readonly spi = [new RPSPI(this, 'SPI0', IRQ.SPI0), new RPSPI(this, 'SPI1', IRQ.SPI1)];
+   readonly pwm = new RPPWM(this, 'PWM_BASE');
+   readonly adc = new RPADC(this, 'ADC');
+ 
+@@ -108,6 +107,10 @@ export class RP2040 {
+   ];
+ 
+   readonly dma = new RPDMA(this, 'DMA');
++  readonly spi = [
++    new RPSPI(this, 'SPI0', IRQ.SPI0, { rx: DREQChannel.DREQ_SPI0_RX, tx: DREQChannel.DREQ_SPI0_TX }),
++    new RPSPI(this, 'SPI1', IRQ.SPI1, { rx: DREQChannel.DREQ_SPI1_RX, tx: DREQChannel.DREQ_SPI1_TX }),
++  ];
+   readonly pio = [
+     new RPPIO(this, 'PIO0', IRQ.PIO0_IRQ0, 0),
+     new RPPIO(this, 'PIO1', IRQ.PIO1_IRQ0, 1),

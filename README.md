@@ -1,3 +1,78 @@
+# Pico-GB for the 1.8" ST7735 display
+
+This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds a driver for the cheap and common **1.8" 128x160 ST7735 SPI display**, as an alternative to the 2.2" ILI9225 the original build uses. Everything else (buttons, SD card, I2S sound, menu, palettes) is unchanged, and the ILI9225 build still works exactly as before.
+
+> **AI assistance:** the ST7735 driver, the scaling code, the emulator test bench and this documentation were written with the help of an AI assistant (Anthropic's Claude), then checked by building them, running the firmware on an RP2040 emulator, and an independent AI review. Test it on your own hardware before relying on it, and please report problems in the issues.
+
+## What's new
+* **ST7735 driver** (`src/mk_st7735.c`), drop-in for the existing `mk_ili9225_*` calls.
+* **No cropping.** The Game Boy picture is 160x144 and the panel is 160x128. The default *fit* mode scales it by 8/9 both ways to 143x128 and keeps the aspect ratio, with bars on the sides. Every ninth line and column is blended with its neighbour instead of dropped, so thin details (text) stay visible.
+* **Bar colour and scaling mode** are build options.
+* **Faster display path.** Each line goes into a 32-line ring buffer and DMA sends it to the panel in the background. There's one draw window per frame instead of three commands per line, so the emulator core no longer waits on the SPI bus line by line.
+* **SPI clock fixed.** Upstream overclocks to 266 MHz but tells the SDK the peripheral clock is 125 MHz, so its "30 MHz" SPI really ran at 44.3 MHz. The ST7735 build sets the divider directly: 22.2 MHz by default, which still keeps full speed. The ST7735 datasheet rates the bus at 15 MHz; most modules run well above that, and `ST7735_SPI_DIV=18` gives an in-spec 14.8 MHz at about 50 fps.
+* **Backlight:** GP22 drives the BL pin directly. If your screen is dim, connect BL to 3V3 instead.
+* **Emulator test bench** (`tools/emu-test/`): runs the real firmware on a dual-core RP2040 emulator with a model of the ST7735, checks the SPI protocol, and saves screenshots.
+
+| Fit (default) | Stretch | Crop |
+|---|---|---|
+| ![fit](doc/st7735-fit.png) | ![stretch](doc/st7735-stretch.png) | ![crop](doc/st7735-crop.png) |
+
+*Emulator screenshots of the [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) test ROM, 3x.*
+
+## Wiring (ST7735 module to Pico)
+
+ST7735 boards label the SPI pins "SCL/SDA", but they are SPI, not I2C.
+
+| ILI9225 pin | ST7735 pin (one of) | Pico |
+|---|---|---|
+| VCC | VCC | 3V3 (pin 36) |
+| GND | GND | GND |
+| LED | LED / BL / BLK | GP22 |
+| CLK | SCK / SCL | GP18 |
+| SDI | SDA / MOSI / DIN | GP19 |
+| RS | DC / A0 / RS | GP20 |
+| RST | RES / RESET / RST | GP21 |
+| CS | CS | GP17 |
+
+Buttons, SD card and audio are wired as in the pinout below. If your ST7735 board has an SD slot on the back, you can use it instead of a separate SD module: SD_CS to GP13, SD_MOSI to GP15, SD_MISO to GP12, SD_SCK to GP14.
+
+## Building
+```sh
+export PICO_SDK_PATH=/path/to/pico-sdk
+cmake -S . -B build -DUSE_ST7735=ON
+make -C build -j8          # build/RP2040_GB.uf2
+```
+Options (pass with `-D`):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `USE_ST7735` | `OFF` | `ON` for the ST7735, `OFF` for the original ILI9225 |
+| `ST7735_GB_MODE` | `0` | `0` fit with bars, `1` stretch to full width, `2` crop top and bottom |
+| `ST7735_BAR_COLOR` | `0x0000` | Bar colour, RGB565 (`0x2104` dark grey, `0xFFFF` white) |
+| `ST7735_MADCTL` | `0xA8` | Picture upside down: `0x68`. Red and blue swapped: `0xA0` or `0x60` |
+| `ST7735_XOFF`, `ST7735_YOFF` | `0` | Garbage line on an edge (some "green tab" panels): try `1`/`2` |
+| `ST7735_INVERT` | `0` | `1` if colours look like a photo negative |
+| `ST7735_SPI_DIV` | `12` | SPI clock = 266 MHz / this (even). `12` = 22.2 MHz (full speed). Garbled pixels: `18` = 14.8 MHz, within the datasheet spec, about 50 fps. Faster panels: `8` = 33.25 MHz |
+
+If you build with a host GCC 16 or newer and the SDK's `pioasm` tool fails to compile, add `CXXFLAGS="-include cstdint"`.
+
+## Testing without hardware
+See [`tools/emu-test/README.md`](tools/emu-test/README.md). On the emulator the default build runs dmg-acid2 at the Game Boy's 59.7 fps (16.73 ms per frame, paced by audio), with no SPI protocol errors, including quitting to the menu and relaunching a game. An independent review found and fixed two freezes in that relaunch path and an inverted-colour bug in the serial colour command before release.
+
+## Credits
+* [deltabeard (Mahyar Koshkouei)](https://github.com/deltabeard): [Peanut-GB](https://github.com/deltabeard/Peanut-GB), [RP2040-GB](https://github.com/deltabeard/RP2040-GB) and the ILI9225 driver whose font this driver reuses
+* [YouMakeTech (Vincent Mistler)](https://github.com/YouMakeTech/Pico-GB): Pico-GB hardware, buttons, sound, SD card and menu
+* [Alex Baines](https://github.com/baines): minigb_apu; [carlk3](https://github.com/carlk3/no-OS-FatFS-SD-SPI-RPi-Pico): FatFs SD driver; ChaN: FatFs
+* [wokwi/rp2040js](https://github.com/wokwi/rp2040js) and [mingpepe's core-1 support](https://github.com/wokwi/rp2040js/pull/112): the emulator behind the test bench
+* [Matt Currie](https://github.com/mattcurrie/dmg-acid2): dmg-acid2 test ROM
+* ST7735 init sequence values follow Adafruit's [Adafruit-ST7735-Library](https://github.com/adafruit/Adafruit-ST7735-Library)
+
+See [LICENSE](LICENSE) for the licences of each part.
+
+---
+
+# Original README
+
 # RP2040-GB for Pico-GB
 
 This is a fork of the [RP2040-GB Game Boy (DMG) emulator from deltabeard](https://github.com/deltabeard/RP2040-GB). RP2040-GB is a Game Boy (DMG) emulator Peanut-GB on the Raspberry Pi RP2040 microcontroller, using an ILI9225 screen. Runs at more than 70 fps without audio emulation. With frame skip and interlacing, can run at up to 120 fps.

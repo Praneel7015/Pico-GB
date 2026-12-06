@@ -1,0 +1,7 @@
+{
+  "name": "pico-gb-emu-test",
+  "private": true,
+  "description": "Runs Pico-GB firmware on a dual-core RP2040 emulator with an ST7735 panel model",
+  "scripts": { "test": "tsx run-picogb.ts" },
+  "dependencies": { "pngjs": "^7.0.0", "tsx": "^4.23.15", "uf2": "^2.0.0" }
+}

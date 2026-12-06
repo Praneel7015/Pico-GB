@@ -61,6 +61,30 @@
 #include "minigb_apu.h"
 #include "peanut_gb.h"
 #include "mk_ili9225.h"
+#if USE_ST7735
+#include "mk_st7735.h"
+/* The Game Boy is 160x144, the ST7735 is 160x128. ST7735_GB_MODE:
+ * 0 = fit (default): scale both axes by 8/9 (drop every 9th line and
+ *     column) to 143x128, keeping the aspect ratio. Nothing is cut off;
+ *     the 17 spare columns become bars, 8 left and 9 right.
+ * 1 = stretch: drop every 9th line only. Full width, slightly squashed.
+ * 2 = crop: drop 8 lines at the top and bottom. Sharpest, loses edges. */
+#ifndef ST7735_GB_MODE
+#define ST7735_GB_MODE 0
+#endif
+/* Bar colour (RGB565), e.g. -DST7735_BAR_COLOR=0x2104 for dark grey. */
+#ifndef ST7735_BAR_COLOR
+#define ST7735_BAR_COLOR 0x0000
+#endif
+#if ST7735_GB_MODE == 0
+#define GB_VIEW_W 143u	/* 160 minus columns 8, 17, ... 152 */
+#else
+#define GB_VIEW_W 160u
+#endif
+#define MENU_ROWS (ST7735_HEIGHT/8)
+#else
+#define MENU_ROWS 22
+#endif
 #include "sdcard.h"
 #include "i2s.h"
 #include "gbcolors.h"
@@ -221,8 +245,83 @@ void gb_error(struct gb_s *gb, const enum gb_error_e gb_err, const uint16_t addr
 }
 
 #if ENABLE_LCD 
+#if USE_ST7735
+/* Average two RGB565 pixels, channel by channel. */
+static inline uint16_t rgb565_avg(uint16_t a, uint16_t b)
+{
+	return (uint16_t)(((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1) + (a & b & 0x0821u));
+}
+
+/* palette[(p & 0x30) >> 4][p & 3], as one flat index. */
+static inline uint16_t gb_px(const uint16_t *pal, uint8_t p)
+{
+	return pal[((p & LCD_PALETTE_ALL) >> 2) | (p & 3)];
+}
+
+/* One Game Boy line to GB_VIEW_W panel pixels. */
+static inline void gb_scale_row(uint16_t *dst, const uint16_t *pal,
+		const uint8_t *src)
+{
+#if ST7735_GB_MODE == 0
+	/* 9 columns -> 8: columns 7 and 8 of each group are averaged. */
+	unsigned int sx = 0, dx = 0;
+	while(sx + 9 <= LCD_WIDTH) {
+		for(unsigned int k = 0; k < 7; k++)
+			dst[dx++] = gb_px(pal, src[sx + k]);
+		dst[dx++] = rgb565_avg(gb_px(pal, src[sx + 7]),
+				gb_px(pal, src[sx + 8]));
+		sx += 9;
+	}
+	while(sx < LCD_WIDTH)	/* last 7 columns (160 = 17 * 9 + 7) */
+		dst[dx++] = gb_px(pal, src[sx++]);
+#else
+	for(unsigned int x = 0; x < LCD_WIDTH; x++)
+		dst[x] = gb_px(pal, src[x]);
+#endif
+}
+#endif
+
 void core1_lcd_draw_line(const uint_fast8_t line)
 {
+#if USE_ST7735
+	const uint16_t *pal = &palette[0][0];
+	uint_fast8_t y;
+
+#if ST7735_GB_MODE == 2
+	/* Crop: show lines 8..135. */
+	if(line < 8 || line >= 8 + ST7735_HEIGHT) {
+		__atomic_store_n(&lcd_line_busy, 0, __ATOMIC_SEQ_CST);
+		return;
+	}
+	y = line - 8;
+	uint16_t *fb = mk_st7735_line_buffer();
+	for(unsigned int x = 0; x < LCD_WIDTH; x++)
+		fb[x] = gb_px(pal, pixels_buffer[x]);
+#else
+	/* Scale 144 lines to 128: every 9 lines become 8, lines 7 and 8 of
+	 * each group are averaged so no detail is dropped. Mode 0 does the
+	 * same across (160 -> 143 columns) to keep the aspect ratio. */
+	static uint16_t held[LCD_WIDTH];
+	const unsigned phase = line % 9;
+	uint16_t *fb;
+
+	y = line - line / 9 - (phase == 8);
+	if(phase == 7) {
+		gb_scale_row(held, pal, pixels_buffer);
+		__atomic_store_n(&lcd_line_busy, 0, __ATOMIC_SEQ_CST);
+		return;
+	}
+	fb = mk_st7735_line_buffer();
+	gb_scale_row(fb, pal, pixels_buffer);
+	if(phase == 8)
+		for(unsigned int x = 0; x < GB_VIEW_W; x++)
+			fb[x] = rgb565_avg(fb[x], held[x]);
+#endif
+
+	/* pixels_buffer is consumed: let core 0 emulate the next line. */
+	__atomic_store_n(&lcd_line_busy, 0, __ATOMIC_SEQ_CST);
+	mk_st7735_line_commit(y);
+#else
 	static uint16_t fb[LCD_WIDTH];
 
 	for(unsigned int x = 0; x < LCD_WIDTH; x++)
@@ -234,6 +333,7 @@ void core1_lcd_draw_line(const uint_fast8_t line)
 	mk_ili9225_set_x(line + 16);
 	mk_ili9225_write_pixels(fb, LCD_WIDTH);
 	__atomic_store_n(&lcd_line_busy, 0, __ATOMIC_SEQ_CST);
+#endif
 }
 
 _Noreturn
@@ -248,7 +348,12 @@ void main_core1(void)
 	mk_ili9225_fill(0x0000);
 
 	/* Set LCD window to DMG size. */
+#if USE_ST7735
+	mk_st7735_set_viewport((ST7735_WIDTH - GB_VIEW_W) / 2, 0,
+			GB_VIEW_W, ST7735_HEIGHT, ST7735_BAR_COLOR);
+#else
 	mk_ili9225_fill_rect(31,16,LCD_WIDTH,LCD_HEIGHT,0x0000);
+#endif
 
 	// Sleep used for debugging LCD window.
 	//sleep_ms(1000);
@@ -427,7 +532,7 @@ void load_cart_rom_file(char *filename) {
 /**
  * Function used by the rom file selector to display one page of .gb rom files
  */
-uint16_t rom_file_selector_display_page(char filename[22][256],uint16_t num_page) {
+uint16_t rom_file_selector_display_page(char filename[MENU_ROWS][256],uint16_t num_page) {
 	sd_card_t *pSD=sd_get_by_num(0);
     DIR dj;
     FILINFO fno;
@@ -440,7 +545,7 @@ uint16_t rom_file_selector_display_page(char filename[22][256],uint16_t num_page
     }
 
 	/* clear the filenames array */
-	for(uint8_t ifile=0;ifile<22;ifile++) {
+	for(uint8_t ifile=0;ifile<MENU_ROWS;ifile++) {
 		strcpy(filename[ifile],"");
 	}
 
@@ -450,7 +555,7 @@ uint16_t rom_file_selector_display_page(char filename[22][256],uint16_t num_page
 
 	/* skip the first N pages */
 	if(num_page>0) {
-		while(num_file<num_page*22 && fr == FR_OK && fno.fname[0]) {
+		while(num_file<num_page*MENU_ROWS && fr == FR_OK && fno.fname[0]) {
 			num_file++;
 			fr=f_findnext(&dj, &fno);
 		}
@@ -458,7 +563,7 @@ uint16_t rom_file_selector_display_page(char filename[22][256],uint16_t num_page
 
 	/* store the filenames of this page */
 	num_file=0;
-    while(num_file<22 && fr == FR_OK && fno.fname[0]) {
+    while(num_file<MENU_ROWS && fr == FR_OK && fno.fname[0]) {
 		strcpy(filename[num_file],fno.fname);
         num_file++;
         fr=f_findnext(&dj, &fno);
@@ -481,7 +586,7 @@ uint16_t rom_file_selector_display_page(char filename[22][256],uint16_t num_page
  */
 void rom_file_selector() {
     uint16_t num_page;
-	char filename[22][256];
+	char filename[MENU_ROWS][256];
 	uint16_t num_file;
 	
 	/* display the first page with up to 22 rom files */
@@ -674,6 +779,12 @@ while(true)
 
 	/* Start Core1, which processes requests to the LCD. */
 	putstdio("CORE1 ");
+#if USE_ST7735
+	/* Core 1 may have been reset while it still owned a line (it blocks
+	 * when the ring is full): drop that claim, or the next game's first
+	 * lcd_draw_line() waits forever. */
+	__atomic_store_n(&lcd_line_busy, 0, __ATOMIC_SEQ_CST);
+#endif
 	multicore_launch_core1(main_core1);
 	
 	putstdio("LCD ");

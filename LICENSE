@@ -1,0 +1,37 @@
+MIT License
+
+Copyright (c) 2022-2023 Vincent Mistler (YouMakeTech), Pico-GB
+Copyright (c) 2026 Praneel7015, ST7735 driver, scaling and emulator test bench
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+Third-party code in this repository keeps its own licence:
+
+* src/main.c, src/mk_ili9225.c, inc/mk_ili9225.h
+  Copyright (C) 2019-2022 Mahyar Koshkouei. Permission to use, copy, modify,
+  and/or distribute this software for any purpose with or without fee is
+  hereby granted (see the file headers). The 8x8 font in src/mk_st7735.c is
+  copied from src/mk_ili9225.c under these terms.
+* inc/peanut_gb.h: MIT, Copyright (c) 2018-2023 Mahyar Koshkouei
+* ext/minigb_apu: MIT, see ext/minigb_apu/LICENSE
+* ext/FatFs_SPI: Apache License 2.0, see ext/FatFs_SPI/LICENSE
+  (FatFs ff15 by ChaN: see ext/FatFs_SPI/ff15/LICENSE.txt)
+* tools/emu-test/rp2040js-spi-dma.patch: a change to rp2040js (MIT,
+  Copyright (c) Uri Shaked), backported from upstream rp2040js

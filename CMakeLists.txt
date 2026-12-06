@@ -10,9 +10,24 @@ pico_sdk_init()
 
 add_subdirectory(ext/FatFs_SPI build)
 
+option(USE_ST7735 "Build for a 1.8in ST7735 128x160 instead of the ILI9225" OFF)
+# ST7735 tuning, e.g. cmake -DUSE_ST7735=ON -DST7735_GB_MODE=1 -DST7735_MADCTL=0x68
+set(ST7735_GB_MODE   0      CACHE STRING "0 fit with bars, 1 stretch, 2 crop")
+set(ST7735_BAR_COLOR 0x0000 CACHE STRING "RGB565 colour of the bars")
+set(ST7735_MADCTL    0xA8   CACHE STRING "Orientation/colour order: 0xA8, 0x68, 0xA0, 0x60")
+set(ST7735_XOFF      0      CACHE STRING "Column offset (green-tab panels: 1 or 2)")
+set(ST7735_YOFF      0      CACHE STRING "Row offset (green-tab panels: 1 or 2)")
+set(ST7735_INVERT    0      CACHE STRING "1 if colours look inverted")
+set(ST7735_SPI_DIV   12     CACHE STRING "SPI clock = 266 MHz / this (even). 12 = 22 MHz, 8 = 33 MHz")
+if(USE_ST7735)
+    set(LCD_DRIVER_SRC src/mk_st7735.c)
+else()
+    set(LCD_DRIVER_SRC src/mk_ili9225.c)
+endif()
+
 add_executable(RP2040_GB
         src/main.c
-        src/mk_ili9225.c
+        ${LCD_DRIVER_SRC}
         ext/minigb_apu/minigb_apu.c
         ext/i2s/i2s.c
 )
@@ -35,7 +50,15 @@ target_compile_definitions(RP2040_GB PRIVATE
         PICO_PRINTF_SUPPORT_FLOAT=0
         PICO_PRINTF_SUPPORT_EXPONENTIAL=0
         PICO_PRINTF_SUPPORT_LONG_LONG=1
-        PICO_PRINTF_SUPPORT_PTRDIFF_T=0)
+        PICO_PRINTF_SUPPORT_PTRDIFF_T=0
+        USE_ST7735=$<BOOL:${USE_ST7735}>
+        ST7735_GB_MODE=${ST7735_GB_MODE}
+        ST7735_BAR_COLOR=${ST7735_BAR_COLOR}
+        ST7735_MADCTL=${ST7735_MADCTL}
+        ST7735_XOFF=${ST7735_XOFF}
+        ST7735_YOFF=${ST7735_YOFF}
+        ST7735_INVERT=${ST7735_INVERT}
+        ST7735_SPI_DIV=${ST7735_SPI_DIV})
 
 function(pico_add_verbose_dis_output TARGET)
 	add_custom_command(TARGET ${TARGET} POST_BUILD
