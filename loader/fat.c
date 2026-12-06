@@ -39,6 +39,7 @@ static bool is_bpb(const uint8_t *b)
 
 bool fat_mount(void)
 {
+    sec_lba = 0xffffffffu; /* the card may have been swapped since the last scan */
     const uint8_t *b = rd(0);
     uint32_t base = 0;
 
@@ -112,7 +113,7 @@ int fat_list(fat_entry_t *out, int max, const char *ext)
                 for (int k = 0; k < 13; k++) {
                     int pos = part * 13 + k;
                     uint16_t ch = u16(e + off[k]);
-                    if (pos < FAT_NAME_MAX && ch && ch != 0xffff)
+                    if (pos >= 0 && pos < FAT_NAME_MAX && ch && ch != 0xffff)
                         lfn[pos] = ch < 128 ? (char)ch : '?';
                 }
                 continue;

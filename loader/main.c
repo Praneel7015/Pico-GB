@@ -158,7 +158,6 @@ typedef struct {
 } uf2_block_t;
 
 #define UF2_FAMILY_RP2040 0xe48bff56u
-#define UF2_FAMILY_ABS    0xe48bff57u
 
 static void progress(int done, int total, uint16_t c)
 {
@@ -187,7 +186,7 @@ static const char *install(const fat_entry_t *e)
             return "NOT A UF2 FILE";
         if (blk.flags & 1)
             continue; /* "not main flash" */
-        if ((blk.flags & 0x2000) && blk.family != UF2_FAMILY_RP2040 && blk.family != UF2_FAMILY_ABS)
+        if ((blk.flags & 0x2000) && blk.family != UF2_FAMILY_RP2040)
             continue; /* another chip's part of a combined file */
         if (blk.size > 476 || blk.addr < HH_FLASH_BASE || blk.addr + blk.size > end)
             return "ADDRESS OUT OF FLASH";
