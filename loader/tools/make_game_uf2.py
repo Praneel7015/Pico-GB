@@ -4,7 +4,7 @@ Pico handheld boot loader's SD card.
 
     make_game_uf2.py OUT.uf2 APP.uf2 [DATA.bin@ADDRESS ...]
 
-    make_game_uf2.py Doom.uf2 doom_tiny_st7735_loader.uf2 doom1.whx@0x10042000
+    make_game_uf2.py Doom.uf2 doom_tiny_st7735_loader.uf2 doom1.whx@0x10044000
 
 The output is an ordinary RP2040 UF2: the loader flashes it from the SD card,
 or it can be dropped on the BOOTSEL drive once the loader is installed.

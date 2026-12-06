@@ -20,6 +20,7 @@ bool sd_read(uint32_t lba, uint8_t *buf);
 #define FAT_NAME_MAX 39
 typedef struct {
     char name[FAT_NAME_MAX + 1];
+    uint8_t kind; /* which extension of fat_list()'s list it has */
     uint32_t cluster, size;
 } fat_entry_t;
 typedef struct {
@@ -28,7 +29,8 @@ typedef struct {
 } fat_file_t;
 
 bool fat_mount(void);
-int fat_list(fat_entry_t *out, int max, const char *ext3);
+/* exts: 3-character 8.3 extensions run together, e.g. "UF2GB GBC" */
+int fat_list(fat_entry_t *out, int max, const char *exts);
 bool fat_open(fat_file_t *f, const fat_entry_t *e);
 bool fat_read(fat_file_t *f, uint8_t *buf);
 

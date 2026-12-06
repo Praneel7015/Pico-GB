@@ -84,7 +84,15 @@ static uint32_t next_cluster(uint32_t c)
 
 static inline uint32_t clus_lba(uint32_t c) { return data_lba + (c - 2) * spc; }
 
-int fat_list(fat_entry_t *out, int max, const char *ext)
+static int ext_kind(const uint8_t *e, const char *exts)
+{
+    for (int k = 0; exts[k * 3]; k++)
+        if (!memcmp(e + 8, exts + k * 3, 3))
+            return k;
+    return -1;
+}
+
+int fat_list(fat_entry_t *out, int max, const char *exts)
 {
     uint32_t clus = root_clus, lba = fat32 ? clus_lba(clus) : root_lba;
     uint32_t left = fat32 ? spc : root_secs;
@@ -119,9 +127,10 @@ int fat_list(fat_entry_t *out, int max, const char *ext)
                 continue;
             }
             /* skip directories, labels, hidden and system files (macOS ._ files) */
-            if (!(e[11] & 0x1e) && n < max &&
-                    !memcmp(e + 8, ext, 3)) {
+            int kind = ext_kind(e, exts);
+            if (!(e[11] & 0x1e) && n < max && kind >= 0) {
                 fat_entry_t *f = &out[n++];
+                f->kind = (uint8_t)kind;
                 if (lfn[0]) {
                     memcpy(f->name, lfn, FAT_NAME_MAX);
                 } else {
@@ -129,8 +138,8 @@ int fat_list(fat_entry_t *out, int max, const char *ext)
                     for (int j = 0; j < 8 && e[j] != ' '; j++)
                         f->name[k++] = e[j];
                     f->name[k++] = '.';
-                    memcpy(f->name + k, e + 8, 3);
-                    k += 3;
+                    for (int j = 8; j < 11 && e[j] != ' '; j++)
+                        f->name[k++] = e[j];
                     f->name[k] = 0;
                 }
                 f->name[FAT_NAME_MAX] = 0;

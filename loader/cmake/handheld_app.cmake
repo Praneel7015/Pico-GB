@@ -4,7 +4,7 @@
 #   include(path/to/handheld_app.cmake)
 #   handheld_app(my_target)              # code runs from flash (XIP)
 #   handheld_app(my_target COPY_TO_RAM)  # pico_set_binary_type(copy_to_ram)
-#   handheld_app(my_target DATA_START 0x10042000)  # fail the link if the code
+#   handheld_app(my_target DATA_START 0x10044000)  # fail the link if the code
 #                                        # would run into data flashed there
 #
 # The linker script is made from the SDK's own at configure time, so it

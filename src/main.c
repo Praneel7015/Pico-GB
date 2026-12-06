@@ -249,10 +249,22 @@ uint8_t gb_cart_ram_read(struct gb_s *gb, const uint_fast32_t addr)
 /**
  * Writes a given byte to the cartridge RAM at the given address.
  */
+#ifndef ENABLE_AUTOSAVE
+#define ENABLE_AUTOSAVE 1
+#endif
+/* Auto-save: the game changed its battery RAM (its save), on this frame. */
+static bool ram_dirty;
+static uint32_t frame_count, ram_dirty_frame, last_autosave_frame;
+
 void gb_cart_ram_write(struct gb_s *gb, const uint_fast32_t addr,
 		       const uint8_t val)
 {
-	ram[addr & (sizeof(ram) - 1)] = val;
+	uint8_t *p = &ram[addr & (sizeof(ram) - 1)];
+	if(*p != val) {
+		*p = val;
+		ram_dirty = true;
+		ram_dirty_frame = frame_count;
+	}
 }
 
 /**
@@ -595,6 +607,25 @@ bool load_cart_rom_file(char *filename) {
 	return loaded;
 }
 
+/**
+ * Is there a Game Boy ROM in flash? (Its header checksum.) After another
+ * app (Doom) was installed, the flash at 1 MiB holds something else, and
+ * starting it would crash.
+ */
+static bool flash_rom_valid(void)
+{
+	/* the logo every cartridge carries (the boot ROM checks it) */
+	static const uint8_t logo[48] = {
+		0xCE,0xED,0x66,0x66,0xCC,0x0D,0x00,0x0B,0x03,0x73,0x00,0x83,
+		0x00,0x0C,0x00,0x0D,0x00,0x08,0x11,0x1F,0x88,0x89,0x00,0x0E,
+		0xDC,0xCC,0x6E,0xE6,0xDD,0xDD,0xD9,0x99,0xBB,0xBB,0x67,0x63,
+		0x6E,0x0E,0xEC,0xCC,0xDD,0xDC,0x99,0x9F,0xBB,0xB9,0x33,0x3E};
+	uint8_t x = 0;
+	for(int i = 0x134; i <= 0x14c; i++)
+		x = x - rom[i] - 1;
+	return x == rom[0x14d] && !memcmp(rom + 0x104, logo, sizeof(logo));
+}
+
 #if PEANUT_FULL_GBC_SUPPORT
 /* "*.gb*" also matches .gba and friends: keep only .gb and .gbc. */
 static bool is_rom_name(const char *name)
@@ -709,7 +740,7 @@ void rom_file_selector() {
 		b=gpio_get(GPIO_B);
 		select=gpio_get(GPIO_SELECT);
 		start=gpio_get(GPIO_START);
-		if(!start) {
+		if(!start && flash_rom_valid()) {
 			/* re-start the last game (no need to reprogram flash) */
 			break;
 		}
@@ -867,6 +898,11 @@ while(true)
 	/* ROM File selector */
 	mk_ili9225_init();
 	mk_ili9225_fill(0x0000);
+#if HANDHELD_APP
+	/* The boot loader's list includes the .gb/.gbc files: it copied the
+	 * chosen one to flash and asks for it to be started directly. */
+	if(!(handheld_take_play_request() && flash_rom_valid()))
+#endif
 	rom_file_selector();
 #endif
 #endif
@@ -917,8 +953,14 @@ while(true)
 #endif
 
 #if ENABLE_SDCARD
-	/* Load Save File. */
+	/* Load Save File. (Clear first: a game without one must not start
+	 * with, and auto-save, the previous game's RAM.) */
+	memset(ram, 0, sizeof(ram));
 	read_cart_ram_file(&gb);
+#if ENABLE_AUTOSAVE
+	ram_dirty = false;
+	frame_count = ram_dirty_frame = last_autosave_frame = 0;
+#endif
 #endif
 
 	putstdio("\n> ");
@@ -952,6 +994,19 @@ while(true)
 
 			audio_callback(NULL, stream, AUDIO_BUFFER_SIZE_BYTES);
 			i2s_dma_write(&i2s_config, stream);
+		}
+#endif
+
+#if ENABLE_SDCARD && ENABLE_AUTOSAVE
+		/* Auto-save to the SD card: once the game has stopped writing its
+		 * save RAM for a second (games write a save in one burst), and at
+		 * most every 5 s. Takes ~50 ms: one short pause in the sound. */
+		frame_count++;
+		if(ram_dirty && frame_count - ram_dirty_frame >= 60 &&
+		   frame_count - last_autosave_frame >= 300) {
+			ram_dirty = false;
+			last_autosave_frame = frame_count;
+			write_cart_ram_file(&gb);
 		}
 #endif
 

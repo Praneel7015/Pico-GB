@@ -15,7 +15,8 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 * **Faster emulation:** ROM reads, including every instruction fetch, skip the read callback (about 6% faster on Color games).
 * **Automatic frame skip:** if emulation falls behind (heavy double-speed scenes in some Color games), only every other frame is drawn until it catches up. Game speed and sound are kept. SELECT+A is still fast-forward.
 * **ROM loader fixes:** ROMs too big for the flash are refused instead of overwriting the firmware, the flash read-back check works, and the menu and loader no longer overflow the 4 KiB stack.
-* **SD-card boot loader** (`loader/`): keep several games on the SD card (this Game Boy emulator, Doom, ...) and pick one at power-on (hold SELECT). Build with `-DHANDHELD_APP=ON` to get the Game Boy `.uf2` for it. See [loader/README.md](loader/README.md).
+* **SD-card boot loader** (`loader/`): keep several games on the SD card (this Game Boy emulator, Doom, ...) and pick one at power-on (hold SELECT). Its list includes the `.gb`/`.gbc` ROMs, which start straight away. Build with `-DHANDHELD_APP=ON` to get the Game Boy `.uf2` for it. See [loader/README.md](loader/README.md).
+* **Auto-save:** when a game saves (writes its battery RAM), the save is copied to the SD card 1 to 5 seconds later, so switching off or changing games a few seconds after saving doesn't lose it. (Upstream only saved on SELECT+START, which still works.) The sound pauses for a moment while the card is written.
 * **Doom** for the same hardware lives in a separate repository (GPL-2): a port of kilograham's rp2040-doom to this display and these buttons, 160x100 letterboxed. See the loader README.
 * **Emulator test bench** (`tools/emu-test/`): runs the real firmware on a dual-core RP2040 emulator with a model of the ST7735, checks the SPI protocol, and saves screenshots.
 

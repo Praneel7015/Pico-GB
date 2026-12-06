@@ -20,6 +20,7 @@
 #ifndef HANDHELD_BOOT_H
 #define HANDHELD_BOOT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define HH_FLASH_BASE   0x10000000u
@@ -30,6 +31,12 @@
  * (The SDK's watchdog_reboot() uses 4..7.) */
 #define HH_REQ_MENU     0x554e454du  /* "MENU": show the loader menu */
 #define HH_REQ_BOOT     0x544f4f42u  /* "BOOT": start the app, no menu */
+
+/* Scratch registers 2 and 3 carry a request from the loader to the app;
+ * the loader passes them through untouched. */
+#define HH_APP_PLAY     0x59414c50u  /* "PLAY": the loader put a game ROM in
+                                      * the app's flash area (Game Boy: at
+                                      * 1 MiB); start it without a menu */
 
 #ifndef HH_NO_APP_HELPERS
 #include "hardware/watchdog.h"
@@ -43,6 +50,16 @@ static inline void __attribute__((noreturn)) handheld_return_to_menu(void)
     watchdog_reboot(0, 0, 0);
     for (;;)
         ;
+}
+
+/* True once if the loader asked this app to start the game it put in
+ * flash (and clears the request). */
+static inline bool handheld_take_play_request(void)
+{
+    bool play = watchdog_hw->scratch[2] == HH_APP_PLAY &&
+                watchdog_hw->scratch[3] == ~HH_APP_PLAY;
+    watchdog_hw->scratch[2] = watchdog_hw->scratch[3] = 0;
+    return play;
 }
 #endif
 

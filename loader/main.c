@@ -10,7 +10,9 @@
  * asked for the menu (handheld_return_to_menu()), or no app is installed.
  * Menu: lists the .uf2 files in the SD card's root folder. A installs the
  * selected one (only sectors that differ are rewritten) and starts it;
- * B starts the installed app as it is. The loader's own 16 KiB are never
+ * B starts the installed app as it is. Game Boy ROMs (.gb, .gbc) are listed
+ * too: A installs "Game Boy.uf2", copies the ROM where Pico-GB keeps it
+ * (1 MiB into the flash) and asks it to start the game at once. The loader's own 16 KiB are never
  * written, so a bad file can't brick it: hold SELECT and pick another.
  */
 #include <string.h>
@@ -108,6 +110,7 @@ static uint32_t sectors_written;
  * valid app, so the next power-on shows the menu instead of crashing. */
 static uint8_t first_buf[FLASH_SECTOR_SIZE];
 static bool have_first, app_erased;
+static uint32_t first_addr = HH_APP_BASE; /* the app's, or a ROM's, first sector */
 
 static bool write_sector(uint32_t addr, const uint8_t *data)
 {
@@ -126,7 +129,7 @@ static bool flush_sector(void)
     sector_addr = 0;
     if (!a)
         return true;
-    if (a == HH_APP_BASE) {
+    if (a == first_addr) {
         memcpy(first_buf, sector_buf, FLASH_SECTOR_SIZE);
         have_first = true;
         return true;
@@ -135,7 +138,7 @@ static bool flush_sector(void)
         return true;
     if (!app_erased) {
         uint32_t irq = save_and_disable_interrupts();
-        flash_range_erase(HH_APP_BASE - HH_FLASH_BASE, FLASH_SECTOR_SIZE);
+        flash_range_erase(first_addr - HH_FLASH_BASE, FLASH_SECTOR_SIZE);
         restore_interrupts(irq);
         app_erased = true;
     }
@@ -146,9 +149,9 @@ static bool finish_first_sector(void)
 {
     if (!have_first)
         return !app_erased;
-    if (!app_erased && !memcmp(first_buf, (const void *)HH_APP_BASE, FLASH_SECTOR_SIZE))
+    if (!app_erased && !memcmp(first_buf, (const void *)first_addr, FLASH_SECTOR_SIZE))
         return true;
-    return write_sector(HH_APP_BASE, first_buf);
+    return write_sector(first_addr, first_buf);
 }
 
 typedef struct {
@@ -166,9 +169,10 @@ static void progress(int done, int total, uint16_t c)
     lcd_fill(10 + w, 80, 140 - w, 8, RGB(40, 40, 40));
 }
 
+static uf2_block_t blk;
+
 static const char *install(const fat_entry_t *e)
 {
-    static uf2_block_t blk;
     fat_file_t f;
     uint32_t end = HH_FLASH_BASE + flash_size();
     uint32_t total = e->size / 512, n = 0, used = 0;
@@ -178,6 +182,7 @@ static const char *install(const fat_entry_t *e)
     sector_addr = 0;
     sectors_written = 0;
     have_first = app_erased = false;
+    first_addr = HH_APP_BASE;
     while (fat_read(&f, (uint8_t *)&blk)) {
         n++;
         if ((n & 31) == 0)
@@ -225,6 +230,37 @@ static const char *install(const fat_entry_t *e)
     return NULL;
 }
 
+/* A raw file (a Game Boy ROM) into flash at base. */
+static const char *install_rom(const fat_entry_t *e, uint32_t base)
+{
+    fat_file_t f;
+    uint8_t *buf = (uint8_t *)&blk;
+    uint32_t end = base + e->size, n = 0, total = (e->size + 511) / 512;
+
+    if (!fat_open(&f, e) || !e->size)
+        return "EMPTY FILE";
+    /* the ROM's first sector (its header) last, as for an app: a ROM
+     * copied half way is not taken for a game */
+    sector_addr = 0;
+    have_first = app_erased = false;
+    first_addr = base;
+    for (uint32_t a = base; a < end; a += 512) {
+        if (!fat_read(&f, buf))
+            return "SD READ ERROR";
+        uint32_t s = a & ~(FLASH_SECTOR_SIZE - 1);
+        if (s != sector_addr) {
+            if (!flush_sector())
+                return "FLASH WRITE FAILED";
+            memcpy(sector_buf, (const void *)s, FLASH_SECTOR_SIZE);
+            sector_addr = s;
+        }
+        memcpy(sector_buf + (a - s), buf, 512);
+        if ((++n & 31) == 0)
+            progress(n, total, C_OK);
+    }
+    return flush_sector() && finish_first_sector() ? NULL : "FLASH WRITE FAILED";
+}
+
 /* ---------------------------------------------------------------- menu ---- */
 
 #define MAX_FILES 64
@@ -254,7 +290,7 @@ static void draw_row(int i, int top, int sel)
     }
     strcpy(name, files[i].name);
     int len = (int)strlen(name);
-    if (len > 4 && name[len - 4] == '.')
+    if (!files[i].kind && len > 4 && name[len - 4] == '.')
         name[len - 4] = 0; /* hide .uf2 */
     lcd_text(0, y, i == sel ? ">" : " ", 1, C_SEL, C_BG);
     lcd_text(8, y, name, 19, i == sel ? C_SEL : C_TEXT, C_BG);
@@ -272,7 +308,7 @@ static bool scan(void)
     nfiles = 0;
     if (!sd_init() || !fat_mount())
         return false;
-    nfiles = fat_list(files, MAX_FILES, "UF2");
+    nfiles = fat_list(files, MAX_FILES, "UF2GB GBC");
     return true;
 }
 
@@ -281,7 +317,7 @@ static bool scan(void)
 static int wait_button(uint32_t mask)
 {
     static int last = -1;
-    absolute_time_t repeat_at = nil_time;
+    static absolute_time_t repeat_at; /* kept between calls, like last */
     for (;;) {
         int down = -1;
         for (int p = B_UP; p <= B_START; p++)
@@ -304,9 +340,49 @@ static int wait_button(uint32_t mask)
     }
 }
 
+/* The Game Boy emulator's file: "Game Boy.uf2" (any case) or GAMEBOY.UF2. */
+static bool is_gb_app(const fat_entry_t *e)
+{
+    static const char *const names[] = {"game boy.uf2", "gameboy.uf2"};
+    for (int k = 0; k < 2; k++) {
+        const char *a = e->name, *b = names[k];
+        while (*a && (*a | 0x20) == *b)
+            a++, b++;
+        if (!*a && !*b && !e->kind)
+            return true;
+    }
+    return false;
+}
+
+#define GB_ROM_BASE (HH_FLASH_BASE + 0x100000u)
+
+static const char *run_rom(const fat_entry_t *rom)
+{
+    const char *err = "NO GAME BOY.UF2";
+    if (GB_ROM_BASE + rom->size > HH_FLASH_BASE + flash_size())
+        return "ROM TOO BIG"; /* before anything is overwritten */
+    for (int i = 0; i < nfiles; i++)
+        if (is_gb_app(&files[i])) {
+            err = install(&files[i]);
+            break;
+        }
+    if (!err) {
+        lcd_fill(0, 80, LCD_W, 8, C_BG);
+        err = install_rom(rom, GB_ROM_BASE);
+    }
+    if (!err) {
+        watchdog_hw->scratch[2] = HH_APP_PLAY;
+        watchdog_hw->scratch[3] = ~HH_APP_PLAY;
+    }
+    return err;
+}
+
 static void __attribute__((noreturn)) menu(void)
 {
     int sel = 0, top = 0;
+    /* a PLAY request left over from a reboot into this menu must not
+     * start an old ROM later */
+    watchdog_hw->scratch[2] = watchdog_hw->scratch[3] = 0;
     lcd_init();
     for (;;) {
         lcd_fill(0, 0, LCD_W, LCD_H, C_BG);
@@ -319,7 +395,7 @@ static void __attribute__((noreturn)) menu(void)
                 reboot_into_app();
             continue;
         }
-        header(nfiles ? "CHOOSE A GAME:" : "NO .UF2 FILES ON SD");
+        header(nfiles ? "CHOOSE A GAME:" : "NO GAMES ON SD CARD");
         footer(app_valid() ? "A INSTALL  B RUN APP" : "A INSTALL");
         if (sel >= nfiles)
             sel = top = 0;
@@ -339,7 +415,7 @@ static void __attribute__((noreturn)) menu(void)
                 lcd_fill(0, 12, LCD_W, LCD_H - 12, C_BG);
                 lcd_text(4, 40, "INSTALLING", 19, C_TEXT, C_BG);
                 lcd_text(4, 56, files[sel].name, 19, C_SEL, C_BG);
-                const char *err = install(&files[sel]);
+                const char *err = files[sel].kind ? run_rom(&files[sel]) : install(&files[sel]);
                 if (!err)
                     reboot_into_app();
                 lcd_text(4, 96, err, 19, C_ERR, C_BG);
