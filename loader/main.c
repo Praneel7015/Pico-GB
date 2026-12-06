@@ -264,6 +264,7 @@ static const char *install_rom(const fat_entry_t *e, uint32_t base)
 /* ---------------------------------------------------------------- menu ---- */
 
 #define MAX_FILES 64
+#define FILE_EXTS "UF2GB GBCNES" /* the file kinds: .uf2 apps, then ROMs */
 #define ROWS 11
 static fat_entry_t files[MAX_FILES];
 static int nfiles;
@@ -308,7 +309,7 @@ static bool scan(void)
     nfiles = 0;
     if (!sd_init() || !fat_mount())
         return false;
-    nfiles = fat_list(files, MAX_FILES, "UF2GB GBC");
+    nfiles = fat_list(files, MAX_FILES, FILE_EXTS);
     return true;
 }
 
@@ -340,12 +341,23 @@ static int wait_button(uint32_t mask)
     }
 }
 
-/* The Game Boy emulator's file: "Game Boy.uf2" (any case) or GAMEBOY.UF2. */
-static bool is_gb_app(const fat_entry_t *e)
+/* ROMs run on an emulator from the card: Game Boy ("Game Boy.uf2" or
+ * GAMEBOY.UF2, any case) for .gb/.gbc, NES (NES.UF2) for .nes. The ROM goes
+ * to a fixed place in flash, after the emulator's code. */
+static const struct emu {
+    const char *name[2];
+    uint32_t rom_base;
+    const char *missing;
+} emus[] = {
+    {{"game boy.uf2", "gameboy.uf2"}, HH_FLASH_BASE + 0x100000u, "NO GAME BOY.UF2"},
+    {{"nes.uf2", "nes.uf2"}, HH_FLASH_BASE + 0x80000u, "NO NES.UF2"},
+};
+static const struct emu *emu_for(int kind) { return &emus[kind == 3]; }
+
+static bool is_app(const fat_entry_t *e, const struct emu *m)
 {
-    static const char *const names[] = {"game boy.uf2", "gameboy.uf2"};
     for (int k = 0; k < 2; k++) {
-        const char *a = e->name, *b = names[k];
+        const char *a = e->name, *b = m->name[k];
         while (*a && (*a | 0x20) == *b)
             a++, b++;
         if (!*a && !*b && !e->kind)
@@ -354,21 +366,20 @@ static bool is_gb_app(const fat_entry_t *e)
     return false;
 }
 
-#define GB_ROM_BASE (HH_FLASH_BASE + 0x100000u)
-
 static const char *run_rom(const fat_entry_t *rom)
 {
-    const char *err = "NO GAME BOY.UF2";
-    if (GB_ROM_BASE + rom->size > HH_FLASH_BASE + flash_size())
+    const struct emu *m = emu_for(rom->kind);
+    const char *err = m->missing;
+    if (m->rom_base + rom->size > HH_FLASH_BASE + flash_size())
         return "ROM TOO BIG"; /* before anything is overwritten */
     for (int i = 0; i < nfiles; i++)
-        if (is_gb_app(&files[i])) {
+        if (is_app(&files[i], m)) {
             err = install(&files[i]);
             break;
         }
     if (!err) {
         lcd_fill(0, 80, LCD_W, 8, C_BG);
-        err = install_rom(rom, GB_ROM_BASE);
+        err = install_rom(rom, m->rom_base);
     }
     if (!err) {
         watchdog_hw->scratch[2] = HH_APP_PLAY;

@@ -1,7 +1,8 @@
 # SD-card boot loader for the Pico handheld
 
 A small boot loader (15 KB) that lets one Pico run several games: Game Boy
-(this repository), Doom ([Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom),
+(this repository), NES ([Praneel7015/PicoSystem_InfoNes](https://github.com/Praneel7015/PicoSystem_InfoNes),
+branch `st7735`), Doom ([Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom),
 branch `st7735`) and anything else built for it. Each game is a `.uf2` file on
 the SD card in the display module's slot. The loader copies the one you choose
 into flash and starts it.
@@ -16,8 +17,8 @@ this is a separate implementation under the MIT licence.
 1. Flash `handheld_loader.uf2` once: hold BOOTSEL, plug in USB, drop the file
    on the RPI-RP2 drive.
 2. Copy the game files to the root folder of a FAT16 or FAT32 SD card, for
-   example `Game Boy.uf2` and `Doom.uf2` (long names are fine), and your
-   Game Boy ROMs (`.gb`, `.gbc`).
+   example `Game Boy.uf2`, `NES.uf2` and `Doom.uf2` (long names are fine),
+   and your ROMs (`.gb`, `.gbc`, `.nes`).
 3. Switch on while holding **SELECT**. Choose a game with the D-pad and press
    **A**. The loader only rewrites the flash sectors that differ, so going back
    to the game that is already installed is quick.
@@ -32,10 +33,10 @@ this is a separate implementation under the MIT licence.
 In the list: **A** installs and starts the selected file, **B** starts the
 installed game as it is, **START** reads the card again.
 
-Game Boy ROMs are in the same list. Choosing one installs `Game Boy.uf2`
-(quick if it is already installed), copies the ROM to flash and starts the
-game without Pico-GB's own ROM menu. The emulator file must be called
-`Game Boy.uf2` or `GAMEBOY.UF2`.
+ROMs are in the same list. Choosing one installs its emulator (quick if it
+is already installed), copies the ROM to flash and starts the game without
+the emulator's own menu. The emulator files must be called `Game Boy.uf2`
+(or `GAMEBOY.UF2`) for `.gb`/`.gbc` and `NES.uf2` for `.nes`.
 
 ## Saved games
 
@@ -44,6 +45,9 @@ They are kept on the SD card, so switching games doesn't lose them:
 * **Game Boy:** `<ROM TITLE>` files in the root folder (Pico-GB's own
   format). The game's save is copied to the card 1 to 5 seconds after the
   game writes it, and on SELECT+START.
+* **NES:** `<ROM file name>.sav` next to the ROM, for games with
+  battery-backed save RAM; written a second after the game writes it, and
+  when you quit with SELECT+START (hold 2 s).
 * **Doom:** `SAVES/<WAD>/SLOT0.DSG` to `SLOT5.DSG`, written every time you
   save. Doom also keeps them in flash after its WAD (that is where it loads
   them from); at start-up it copies saves the flash lost back from the card.
@@ -59,6 +63,7 @@ lost.
 0x10004000  game (vector table first, no boot2), then its data
             e.g. Doom: code to 0x10044000, then the WAD, then saved games
             e.g. Game Boy: code, then from 0x10100000 the ROM
+            e.g. NES: code, then from 0x10080000 the ROM
 end of flash
 ```
 
@@ -77,7 +82,8 @@ To send the player back to the list, include `handheld_boot.h` and call
 `handheld_return_to_menu()`.
 
 When the loader starts a ROM, it sets watchdog scratch registers 2 and 3 to
-`HH_APP_PLAY` and `~HH_APP_PLAY` before rebooting; the app calls
+`HH_APP_PLAY` and `~HH_APP_PLAY` before rebooting (the ROM is at the
+emulator's fixed address: Game Boy 0x10100000, NES 0x10080000); the app calls
 `handheld_take_play_request()` once at start-up to find out (and clear it).
 
 To put a game and its data (such as a WAD) into one file for the card:
