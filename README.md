@@ -1,6 +1,6 @@
-# Pico-GB for the 1.8" ST7735 display
+# Pico-GB for the 1.8" ST7735 display, with Game Boy Color
 
-This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds a driver for the cheap and common **1.8" 128x160 ST7735 SPI display**, as an alternative to the 2.2" ILI9225 the original build uses. Everything else (buttons, SD card, I2S sound, menu, palettes) is unchanged, and the ILI9225 build still works exactly as before.
+This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds a driver for the cheap and common **1.8" 128x160 ST7735 SPI display**, as an alternative to the 2.2" ILI9225 the original build uses, and **Game Boy Color support** on a regular Raspberry Pi Pico. Everything else (buttons, SD card, I2S sound, menu, palettes) is unchanged, and the ILI9225 build still works.
 
 > **AI assistance:** the ST7735 driver, the scaling code, the emulator test bench and this documentation were written with the help of an AI assistant (Anthropic's Claude), then checked by building them, running the firmware on an RP2040 emulator, and an independent AI review. Test it on your own hardware before relying on it, and please report problems in the issues.
 
@@ -11,6 +11,10 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 * **Faster display path.** Each line goes into a 32-line ring buffer and DMA sends it to the panel in the background. There's one draw window per frame instead of three commands per line, so the emulator core no longer waits on the SPI bus line by line.
 * **SPI clock fixed.** Upstream overclocks to 266 MHz but tells the SDK the peripheral clock is 125 MHz, so its "30 MHz" SPI really ran at 44.3 MHz. The ST7735 build sets the divider directly: 22.2 MHz by default, which still keeps full speed. The ST7735 datasheet rates the bus at 15 MHz; most modules run well above that, and `ST7735_SPI_DIV=18` gives an in-spec 14.8 MHz at about 50 fps.
 * **Backlight:** GP22 drives the BL pin directly. If your screen is dim, connect BL to 3V3 instead.
+* **Game Boy Color games** (`.gbc`), using the colour extension of Peanut-GB by froggestspirit, as packaged in [tobigun/Pico-GB](https://github.com/tobigun/Pico-GB). See [Game Boy Color](#game-boy-color) below.
+* **Faster emulation:** ROM reads, including every instruction fetch, skip the read callback (about 6% faster on Color games).
+* **Automatic frame skip:** if emulation falls behind (heavy double-speed scenes in some Color games), only every other frame is drawn until it catches up. Game speed and sound are kept. SELECT+A is still fast-forward.
+* **ROM loader fixes:** ROMs too big for the flash are refused instead of overwriting the firmware, the flash read-back check works, and the menu and loader no longer overflow the 4 KiB stack.
 * **Emulator test bench** (`tools/emu-test/`): runs the real firmware on a dual-core RP2040 emulator with a model of the ST7735, checks the SPI protocol, and saves screenshots.
 
 | Fit (default) | Stretch | Crop |
@@ -18,6 +22,27 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 | ![fit](doc/st7735-fit.png) | ![stretch](doc/st7735-stretch.png) | ![crop](doc/st7735-crop.png) |
 
 *Emulator screenshots of the [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) test ROM, 3x.*
+
+## Game Boy Color
+
+Copy `.gbc` files next to your `.gb` files on the SD card. Colour games start in colour mode; original Game Boy games keep the usual palettes.
+
+| cgb-acid2 | µCity title |
+|---|---|
+| ![cgb-acid2](doc/st7735-cgb-acid2.png) | ![uCity](doc/st7735-ucity.png) |
+
+*Emulator screenshots, 3x. [cgb-acid2](https://github.com/mattcurrie/cgb-acid2) by Matt Currie (MIT), [µCity](https://github.com/AntonioND/ucity) by AntonioND (GPL-3.0); the ROMs are not included.*
+
+How it performs (emulator measurements on a stock RP2040 at Pico-GB's 266 MHz):
+* Colour games at normal CPU speed run at full speed, 59.7 fps (cgb-acid2, µCity's title, menus and city screens).
+* Games that switch the Color CPU to **double speed** for heavy work can fall behind. In µCity's map generation, emulating the CPU alone takes about 18 ms of a 16.7 ms frame. Automatic frame skip keeps it at about 90% speed. Expect similar slowdowns in such scenes, not in normal play.
+* For double-speed-heavy games, a Pico 2 (RP2350) is the better board. This port targets the RP2040; a Pico 2 port has not been done yet.
+
+Limits:
+* **ROM size:** ROMs are copied to the flash after the first 1 MiB, so a 2 MB Pico takes ROMs up to 1 MiB. Larger ROMs (many Color games are 2 MiB) need a board with more flash; build with `-DPICO_BOARD=` matching it, or report your board in the issues.
+* **Save RAM:** 32 KiB is kept. Games with 128 KiB (rare) see 32 KiB, like a smaller cartridge.
+* RAM is tight: the colour build uses about 258 KB of the RP2040's 264 KB. `-DPICO_GB_COLOR=OFF` gives the original Game Boy-only build.
+* Peanut-GB's colour support is not cycle-accurate. The validator found several small accuracy gaps (HDMA timing, OAM DMA source range) that do not affect the tested games. The two that did (the real-time clock and frame timing in double speed) are fixed here.
 
 ## Wiring (ST7735 module to Pico)
 
@@ -47,6 +72,7 @@ Options (pass with `-D`):
 | Option | Default | Meaning |
 |---|---|---|
 | `USE_ST7735` | `OFF` | `ON` for the ST7735, `OFF` for the original ILI9225 |
+| `PICO_GB_COLOR` | `ON` | Game Boy Color support. `OFF` for the Game Boy-only build (64 KiB ROM cache in RAM) |
 | `ST7735_GB_MODE` | `0` | `0` fit with bars, `1` stretch to full width, `2` crop top and bottom |
 | `ST7735_BAR_COLOR` | `0x0000` | Bar colour, RGB565 (`0x2104` dark grey, `0xFFFF` white) |
 | `ST7735_MADCTL` | `0xA8` | Picture upside down: `0x68`. Red and blue swapped: `0xA0` or `0x60` |
@@ -57,14 +83,16 @@ Options (pass with `-D`):
 If you build with a host GCC 16 or newer and the SDK's `pioasm` tool fails to compile, add `CXXFLAGS="-include cstdint"`.
 
 ## Testing without hardware
-See [`tools/emu-test/README.md`](tools/emu-test/README.md). On the emulator the default build runs dmg-acid2 at the Game Boy's 59.7 fps (16.73 ms per frame, paced by audio), with no SPI protocol errors, including quitting to the menu and relaunching a game. An independent review found and fixed two freezes in that relaunch path and an inverted-colour bug in the serial colour command before release.
+See [`tools/emu-test/README.md`](tools/emu-test/README.md). On the emulator the default build runs dmg-acid2 at the Game Boy's 59.7 fps (16.73 ms per frame, paced by audio), with no SPI protocol errors, including quitting to the menu and relaunching a game. An independent review found and fixed two freezes in that relaunch path and an inverted-colour bug in the serial colour command before release. For Game Boy Color, cgb-acid2 matches its reference image (scaled the same way), Game Boy games give byte-identical output to the Game Boy-only build, and µCity was played through its menus and map generation with `KEYS` scripted input. A second review of the colour work found the cartridge-RAM and menu-stack problems and the double-speed timing bugs listed above.
 
 ## Credits
 * [deltabeard (Mahyar Koshkouei)](https://github.com/deltabeard): [Peanut-GB](https://github.com/deltabeard/Peanut-GB), [RP2040-GB](https://github.com/deltabeard/RP2040-GB) and the ILI9225 driver whose font this driver reuses
 * [YouMakeTech (Vincent Mistler)](https://github.com/YouMakeTech/Pico-GB): Pico-GB hardware, buttons, sound, SD card and menu
 * [Alex Baines](https://github.com/baines): minigb_apu; [carlk3](https://github.com/carlk3/no-OS-FatFS-SD-SPI-RPi-Pico): FatFs SD driver; ChaN: FatFs
 * [wokwi/rp2040js](https://github.com/wokwi/rp2040js) and [mingpepe's core-1 support](https://github.com/wokwi/rp2040js/pull/112): the emulator behind the test bench
-* [Matt Currie](https://github.com/mattcurrie/dmg-acid2): dmg-acid2 test ROM
+* froggestspirit: the Game Boy Color extension of Peanut-GB; [tobigun](https://github.com/tobigun/Pico-GB): the packaged header used here
+* [Matt Currie](https://github.com/mattcurrie/dmg-acid2): dmg-acid2 and cgb-acid2 test ROMs
+* [AntonioND](https://github.com/AntonioND/ucity): µCity (GPL-3.0), the Color game used to test double speed on the emulator (not included)
 * ST7735 init sequence values follow Adafruit's [Adafruit-ST7735-Library](https://github.com/adafruit/Adafruit-ST7735-Library)
 
 See [LICENSE](LICENSE) for the licences of each part.

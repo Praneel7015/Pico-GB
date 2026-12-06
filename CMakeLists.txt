@@ -10,6 +10,7 @@ pico_sdk_init()
 
 add_subdirectory(ext/FatFs_SPI build)
 
+option(PICO_GB_COLOR "Game Boy Color support (Peanut-GB CGB extension)" ON)
 option(USE_ST7735 "Build for a 1.8in ST7735 128x160 instead of the ILI9225" OFF)
 # ST7735 tuning, e.g. cmake -DUSE_ST7735=ON -DST7735_GB_MODE=1 -DST7735_MADCTL=0x68
 set(ST7735_GB_MODE   0      CACHE STRING "0 fit with bars, 1 stretch, 2 crop")
@@ -51,6 +52,7 @@ target_compile_definitions(RP2040_GB PRIVATE
         PICO_PRINTF_SUPPORT_EXPONENTIAL=0
         PICO_PRINTF_SUPPORT_LONG_LONG=1
         PICO_PRINTF_SUPPORT_PTRDIFF_T=0
+        PEANUT_FULL_GBC_SUPPORT=$<BOOL:${PICO_GB_COLOR}>
         USE_ST7735=$<BOOL:${USE_ST7735}>
         ST7735_GB_MODE=${ST7735_GB_MODE}
         ST7735_BAR_COLOR=${ST7735_BAR_COLOR}

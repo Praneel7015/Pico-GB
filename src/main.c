@@ -59,6 +59,27 @@
 /* Project headers */
 #include "hedley.h"
 #include "minigb_apu.h"
+/** Definition of ROM data
+ * We're going to erase and reprogram a region 1Mb from the start of the flash
+ * Once done, we can access this at XIP_BASE + 1Mb.
+ * Game Boy DMG ROM size ranges from 32768 bytes (e.g. Tetris) to 1,048,576 bytes (e.g. Pokemod Red)
+ */
+#define FLASH_TARGET_OFFSET (1024 * 1024)
+static const uint8_t *const rom = (const uint8_t *) (XIP_BASE + FLASH_TARGET_OFFSET);
+/* The first ROM banks are copied to RAM: faster than reading flash.
+ * Game Boy Color support needs 32 KiB more for WRAM and VRAM, so it
+ * keeps banks 0 and 1 only. */
+#if PEANUT_FULL_GBC_SUPPORT
+static unsigned char rom_bank0[32768];
+#else
+static unsigned char rom_bank0[65536];
+#endif
+
+/* Read the ROM straight from rom_bank0 (RAM) or flash in the CPU's hot
+ * path, instead of through the gb_rom_read() callback. */
+#define PEANUT_GB_ROM0_READ(gb, a) (rom_bank0[(a)])
+#define PEANUT_GB_ROM_READ(gb, a) \
+	((a) < sizeof(rom_bank0) ? rom_bank0[(a)] : rom[(a)])
 #include "peanut_gb.h"
 #include "mk_ili9225.h"
 #if USE_ST7735
@@ -116,19 +137,19 @@
 uint16_t *stream;
 #endif
 
-/** Definition of ROM data
- * We're going to erase and reprogram a region 1Mb from the start of the flash
- * Once done, we can access this at XIP_BASE + 1Mb.
- * Game Boy DMG ROM size ranges from 32768 bytes (e.g. Tetris) to 1,048,576 bytes (e.g. Pokemod Red)
- */
-#define FLASH_TARGET_OFFSET (1024 * 1024)
-const uint8_t *rom = (const uint8_t *) (XIP_BASE + FLASH_TARGET_OFFSET);
-static unsigned char rom_bank0[65536];
 
 static uint8_t ram[32768];
 static int lcd_line_busy = 0;
 static palette_t palette;	// Colour palette
 static uint8_t manual_palette_selected=0;
+/* select + A: draw every other frame and run without waiting for sound */
+static bool fast_forward;
+#if PEANUT_FULL_GBC_SUPPORT
+/* Colour game: the 64 RGB565 colours in use for the line in pixels_buffer,
+ * copied by core 0 so a palette change for a later line can't leak in. */
+static uint16_t cgb_line_pal[64];
+static bool cgb_game;	/* gb.cgb.cgbMode of the running game */
+#endif
 
 static struct
 {
@@ -215,7 +236,11 @@ uint8_t gb_rom_read(struct gb_s *gb, const uint_fast32_t addr)
 uint8_t gb_cart_ram_read(struct gb_s *gb, const uint_fast32_t addr)
 {
 	(void) gb;
-	return ram[addr];
+	/* Up to 128 KiB is addressable (MBC5), only 32 KiB is kept. Like a
+	 * cartridge with 32 KiB, higher banks mirror the first four: games
+	 * that size the RAM by writing every bank (uCity) then find 4 banks,
+	 * where reading 0xFF made them find none. */
+	return ram[addr & (sizeof(ram) - 1)];
 }
 
 /**
@@ -224,7 +249,7 @@ uint8_t gb_cart_ram_read(struct gb_s *gb, const uint_fast32_t addr)
 void gb_cart_ram_write(struct gb_s *gb, const uint_fast32_t addr,
 		       const uint8_t val)
 {
-	ram[addr] = val;
+	ram[addr & (sizeof(ram) - 1)] = val;
 }
 
 /**
@@ -252,10 +277,22 @@ static inline uint16_t rgb565_avg(uint16_t a, uint16_t b)
 	return (uint16_t)(((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1) + (a & b & 0x0821u));
 }
 
-/* palette[(p & 0x30) >> 4][p & 3], as one flat index. */
+/* Every pixel value to RGB565 through one 64-entry table: dmg_lut for
+ * Game Boy games, cgb_line_pal for Game Boy Color games. */
+static uint16_t dmg_lut[64];
+
+static void build_dmg_lut(void)
+{
+	for(unsigned int p = 0; p < 64; p++) {
+		/* palette has 3 rows: 0x30 (never drawn) would read past it. */
+		unsigned int row = (p & LCD_PALETTE_ALL) >> 4;
+		dmg_lut[p] = row < 3 ? palette[row][p & 3] : 0;
+	}
+}
+
 static inline uint16_t gb_px(const uint16_t *pal, uint8_t p)
 {
-	return pal[((p & LCD_PALETTE_ALL) >> 2) | (p & 3)];
+	return pal[p & 0x3F];
 }
 
 /* One Game Boy line to GB_VIEW_W panel pixels. */
@@ -284,7 +321,11 @@ static inline void gb_scale_row(uint16_t *dst, const uint16_t *pal,
 void core1_lcd_draw_line(const uint_fast8_t line)
 {
 #if USE_ST7735
-	const uint16_t *pal = &palette[0][0];
+#if PEANUT_FULL_GBC_SUPPORT
+	const uint16_t *pal = cgb_game ? cgb_line_pal : dmg_lut;
+#else
+	const uint16_t *pal = dmg_lut;
+#endif
 	uint_fast8_t y;
 
 #if ST7735_GB_MODE == 2
@@ -324,6 +365,12 @@ void core1_lcd_draw_line(const uint_fast8_t line)
 #else
 	static uint16_t fb[LCD_WIDTH];
 
+#if PEANUT_FULL_GBC_SUPPORT
+	if(cgb_game)
+		for(unsigned int x = 0; x < LCD_WIDTH; x++)
+			fb[x] = cgb_line_pal[pixels_buffer[x] & 0x3F];
+	else
+#endif
 	for(unsigned int x = 0; x < LCD_WIDTH; x++)
 	{
 		fb[x] = palette[(pixels_buffer[x] & LCD_PALETTE_ALL) >> 4]
@@ -393,6 +440,10 @@ void lcd_draw_line(struct gb_s *gb, const uint8_t pixels[LCD_WIDTH],
 		tight_loop_contents();
 
 	memcpy(pixels_buffer, pixels, LCD_WIDTH);
+#if PEANUT_FULL_GBC_SUPPORT
+	if(gb->cgb.cgbMode)
+		memcpy(cgb_line_pal, gb->cgb.fixPalette, sizeof(cgb_line_pal));
+#endif
 	
 	/* Populate command. */
 	cmd.cmd = CORE_CMD_LCD_LINE;
@@ -425,7 +476,7 @@ void read_cart_ram_file(struct gb_s *gb) {
 		FIL fil;
 		fr=f_open(&fil,filename,FA_READ);
 		if (fr==FR_OK) {
-			f_read(&fil,ram,f_size(&fil),&br);
+			f_read(&fil,ram,f_size(&fil)<sizeof(ram)?f_size(&fil):sizeof(ram),&br);
 		} else {
 			printf("E f_open(%s) error: %s (%d)\n",filename,FRESULT_str(fr),fr);
 		}
@@ -449,6 +500,8 @@ void write_cart_ram_file(struct gb_s *gb) {
 	
 	gb_get_rom_name(gb,filename);
 	save_size=gb_get_save_size(gb);
+	if(save_size>sizeof(ram))
+		save_size=sizeof(ram);	/* only 32 KiB of cartridge RAM is kept */
 	if(save_size>0) {
 		sd_card_t *pSD=sd_get_by_num(0);
 		FRESULT fr=f_mount(&pSD->fatfs,pSD->pcName,1);
@@ -477,22 +530,30 @@ void write_cart_ram_file(struct gb_s *gb) {
 /**
  * Load a .gb rom file in flash from the SD card 
  */ 
-void load_cart_rom_file(char *filename) {
+bool load_cart_rom_file(char *filename) {
 	UINT br;
-	uint8_t buffer[FLASH_SECTOR_SIZE];
+	/* rom_bank0 is only filled once the game starts: use it as the sector
+	 * buffer instead of 4 KiB of the 4 KiB stack. */
+	uint8_t *buffer=rom_bank0;
 	bool mismatch=false;
+	bool loaded=false;
 	sd_card_t *pSD=sd_get_by_num(0);
 	FRESULT fr=f_mount(&pSD->fatfs,pSD->pcName,1);
 	if (FR_OK!=fr) {
 		printf("E f_mount error: %s (%d)\n",FRESULT_str(fr),fr);
-		return;
+		return false;
 	}
 	FIL fil;
 	fr=f_open(&fil,filename,FA_READ);
-	if (fr==FR_OK) {
+	if (fr==FR_OK && f_size(&fil)>PICO_FLASH_SIZE_BYTES-FLASH_TARGET_OFFSET) {
+		/* Writing on would run past the end of the flash, which wraps
+		 * around and erases this program. */
+		printf("E %s: %lu bytes, the flash holds %u\n",filename,
+		       (unsigned long)f_size(&fil),PICO_FLASH_SIZE_BYTES-FLASH_TARGET_OFFSET);
+	} else if (fr==FR_OK) {
 		uint32_t flash_target_offset=FLASH_TARGET_OFFSET;
 		for(;;) {
-			f_read(&fil,buffer,sizeof buffer,&br);
+			f_read(&fil,buffer,FLASH_SECTOR_SIZE,&br);
 			if(br==0) break; /* end of file */
 
 			printf("I Erasing target region...\n");
@@ -503,7 +564,7 @@ void load_cart_rom_file(char *filename) {
 			/* Read back target region and check programming */
 			printf("I Done. Reading back target region...\n");
 			for(uint32_t i=0;i<FLASH_SECTOR_SIZE;i++) {
-				if(rom[flash_target_offset+i]!=buffer[i]) {
+				if(rom[flash_target_offset-FLASH_TARGET_OFFSET+i]!=buffer[i]) {
 					mismatch=true;
 				}
 			}
@@ -511,8 +572,9 @@ void load_cart_rom_file(char *filename) {
 			/* Next sector */
 			flash_target_offset+=FLASH_SECTOR_SIZE;
 		}
-		if(mismatch) {
+		if(!mismatch) {
 	        printf("I Programming successful!\n");
+			loaded=true;
 		} else {
 			printf("E Programming failed!\n");
 		}
@@ -527,7 +589,39 @@ void load_cart_rom_file(char *filename) {
 	f_unmount(pSD->pcName);
 
 	printf("I load_cart_rom_file(%s) COMPLETE (%lu bytes)\n",filename,br);
+	return loaded;
 }
+
+#if PEANUT_FULL_GBC_SUPPORT
+/* "*.gb*" also matches .gba and friends: keep only .gb and .gbc. */
+static bool is_rom_name(const char *name)
+{
+	const char *dot = strrchr(name, '.');
+	if(dot == NULL || (dot[1] | 0x20) != 'g' || (dot[2] | 0x20) != 'b')
+		return false;
+	return dot[3] == '\0' || ((dot[3] | 0x20) == 'c' && dot[4] == '\0');
+}
+
+static FRESULT rom_find_next(DIR *dj, FILINFO *fno)
+{
+	FRESULT fr;
+	do
+		fr = f_findnext(dj, fno);
+	while(fr == FR_OK && fno->fname[0] && !is_rom_name(fno->fname));
+	return fr;
+}
+
+static FRESULT rom_find_first(DIR *dj, FILINFO *fno)
+{
+	FRESULT fr = f_findfirst(dj, fno, "", "*.gb*");
+	if(fr == FR_OK && fno->fname[0] && !is_rom_name(fno->fname))
+		fr = rom_find_next(dj, fno);
+	return fr;
+}
+#else
+#define rom_find_first(dj, fno) f_findfirst(dj, fno, "", "*.gb")
+#define rom_find_next(dj, fno) f_findnext(dj, fno)
+#endif
 
 /**
  * Function used by the rom file selector to display one page of .gb rom files
@@ -549,15 +643,15 @@ uint16_t rom_file_selector_display_page(char filename[MENU_ROWS][256],uint16_t n
 		strcpy(filename[ifile],"");
 	}
 
-    /* search *.gb files */
+    /* search *.gb (and *.gbc with Game Boy Color support) files */
 	uint16_t num_file=0;
-	fr=f_findfirst(&dj, &fno, "", "*.gb");
+	fr=rom_find_first(&dj, &fno);
 
 	/* skip the first N pages */
 	if(num_page>0) {
 		while(num_file<num_page*MENU_ROWS && fr == FR_OK && fno.fname[0]) {
 			num_file++;
-			fr=f_findnext(&dj, &fno);
+			fr=rom_find_next(&dj, &fno);
 		}
 	}
 
@@ -566,7 +660,7 @@ uint16_t rom_file_selector_display_page(char filename[MENU_ROWS][256],uint16_t n
     while(num_file<MENU_ROWS && fr == FR_OK && fno.fname[0]) {
 		strcpy(filename[num_file],fno.fname);
         num_file++;
-        fr=f_findnext(&dj, &fno);
+        fr=rom_find_next(&dj, &fno);
     }
 	f_closedir(&dj);
 	f_unmount(pSD->pcName);
@@ -585,8 +679,13 @@ uint16_t rom_file_selector_display_page(char filename[MENU_ROWS][256],uint16_t n
  * Copy your *.gb rom files to the root directory of the SD card
  */
 void rom_file_selector() {
-    uint16_t num_page;
-	char filename[MENU_ROWS][256];
+    uint16_t num_page=0;
+	/* MENU_ROWS * 256 bytes is 4 KiB (ST7735) or 5.5 KiB (ILI9225): more
+	 * than the 4 KiB stack. rom_bank0 is free until the game starts; its
+	 * first sector is load_cart_rom_file()'s buffer. */
+	_Static_assert(sizeof(rom_bank0) >= FLASH_SECTOR_SIZE + MENU_ROWS * 256,
+		       "rom_bank0 holds the sector buffer and the file names");
+	char (*filename)[256] = (char (*)[256])(rom_bank0 + FLASH_SECTOR_SIZE);
 	uint16_t num_file;
 	
 	/* display the first page with up to 22 rom files */
@@ -613,8 +712,13 @@ void rom_file_selector() {
 		}
 		if(!a | !b) {
 			/* copy the rom from the SD card to flash and start the game */
-			load_cart_rom_file(filename[selected]);
-			break;
+			if(load_cart_rom_file(filename[selected]))
+				break;
+			/* too big for the flash, or the SD card failed (fits 20 columns) */
+			mk_ili9225_text("Can't load this ROM",0,selected*8,0xFFFF,0xF800);
+			sleep_ms(2000);
+			num_file=rom_file_selector_display_page(filename,num_page);
+			mk_ili9225_text(filename[selected],0,selected*8,0xFFFF,0xF800);
 		}
 		if(!down) {
 			/* select the next rom */
@@ -770,9 +874,15 @@ while(true)
 		goto out;
 	}
 
+#if PEANUT_FULL_GBC_SUPPORT
+	cgb_game = gb.cgb.cgbMode;
+#endif
 	/* Automatically assign a colour palette to the game */
 	char rom_title[16];
 	auto_assign_palette(palette, gb_colour_hash(&gb),gb_get_rom_name(&gb,rom_title));
+#if ENABLE_LCD && USE_ST7735
+	build_dmg_lut();
+#endif
 	
 #if ENABLE_LCD
 	gb_init_lcd(&gb, &lcd_draw_line);
@@ -818,7 +928,19 @@ while(true)
 
 		frames++;
 #if ENABLE_SOUND
-		if(!gb.direct.frame_skip) {
+		if(!fast_forward) {
+			/* Automatic frame skip. The previous frame's sound should
+			 * still be playing: if it has already finished, emulation
+			 * is behind real time (heavy Game Boy Color scenes in
+			 * double-speed mode), so draw only every other frame for
+			 * a while. Game speed and sound are kept. */
+			static uint_fast8_t skip_hold;
+			if(!dma_channel_is_busy(i2s_config.dma_channel))
+				skip_hold = 8;
+			else if(skip_hold > 0)
+				skip_hold--;
+			gb.direct.frame_skip = skip_hold > 0;
+
 			audio_callback(NULL, stream, AUDIO_BUFFER_SIZE_BYTES);
 			i2s_dma_write(&i2s_config, stream);
 		}
@@ -859,6 +981,9 @@ while(true)
 				if(manual_palette_selected<12) {
 					manual_palette_selected++;
 					manual_assign_palette(palette,manual_palette_selected);
+#if ENABLE_LCD && USE_ST7735
+					build_dmg_lut();
+#endif
 				}	
 			}
 			if(!gb.direct.joypad_bits.left && prev_joypad_bits.left) {
@@ -866,6 +991,9 @@ while(true)
 				if(manual_palette_selected>0) {
 					manual_palette_selected--;
 					manual_assign_palette(palette,manual_palette_selected);
+#if ENABLE_LCD && USE_ST7735
+					build_dmg_lut();
+#endif
 				}
 			}
 			if(!gb.direct.joypad_bits.start && prev_joypad_bits.start) {
@@ -877,8 +1005,9 @@ while(true)
 			}
 			if(!gb.direct.joypad_bits.a && prev_joypad_bits.a) {
 				/* select + A: enable/disable frame-skip => fast-forward */
-				gb.direct.frame_skip=!gb.direct.frame_skip;
-				printf("I gb.direct.frame_skip = %d\n",gb.direct.frame_skip);
+				fast_forward=!fast_forward;
+				gb.direct.frame_skip=fast_forward;
+				printf("I fast_forward = %d\n",fast_forward);
 			}
 		}
 
@@ -924,7 +1053,8 @@ while(true)
 			break;
 
 		case 'f':
-			gb.direct.frame_skip = !gb.direct.frame_skip;
+			fast_forward = !fast_forward;
+			gb.direct.frame_skip = fast_forward;
 			break;
 
 		case 'b':

@@ -44,3 +44,14 @@ dmg-acid2 is by Matt Currie (MIT): https://github.com/mattcurrie/dmg-acid2
 * A stall detector prints both cores' PCs if no frame arrives for 300 ms of
   emulated time.
 * `ALLPNG=1` saves every frame.
+* `KEYS="45:A:3,110:DOWN:3,200:START:3"`: press buttons from a panel frame for
+  a number of frames (`A+RIGHT` for several). START, held to boot the ROM, is
+  let go after frame 2.
+* `PROFILE=380-480 [PROFILE_PCS=1]`: sample core 0's PC during those panel
+  frames and print the top functions; `PROFILE_PCS` also writes `pcs.txt` for
+  `arm-none-eabi-addr2line`.
+
+Each log line and `report.json` also count emulated Game Boy frames (calls to
+`i2s_dma_write`), so frame skipping doesn't hide slowdowns: `game_speed_pct` is
+Game Boy frames per second against 59.73. It includes boot time, so it is only
+meaningful for long runs.

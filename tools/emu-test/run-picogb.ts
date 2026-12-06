@@ -99,6 +99,15 @@ function putPixel(p: number) {
   if (last) endFrame();
 }
 
+/* Each i2s_dma_write() call is one emulated Game Boy frame. A call that
+ * returns without waiting means the previous buffer had already played out:
+ * the emulator was late and the sound had a gap. */
+let gbFrames = 0, gbLate = 0, gbFramesAt = 0, gbLateAt = 0, callAt = 0, callAudio = 0, firstCall = 0;
+function audioCall() {
+  if (gbFrames > 0 && c0Audio - callAudio < 0.2 * MS) gbLate++;
+  if (gbFrames === 0) firstCall = now;
+  gbFrames++; callAt = now; callAudio = c0Audio;
+}
 function endFrame() {
   frames++;
   const dt = now - lastFrameAt;
@@ -107,7 +116,9 @@ function endFrame() {
     ` | core0 waiting on LCD ${((c0Lcd - c0LcdAt) / SYS_HZ * 1e3).toFixed(2)} ms` +
     ` | core0 in audio ${((c0Audio - c0AudioAt) / SYS_HZ * 1e3).toFixed(2)} ms` +
     ` | SPI busy ${((spiBusyCycles - spiAt) / SYS_HZ * 1e3).toFixed(2)} ms` +
-    ` | px ${pixelsThisFrame}`;
+    ` | px ${pixelsThisFrame}` +
+    ` | GB frames ${gbFrames - gbFramesAt} (late ${gbLate - gbLateAt})`;
+  gbFramesAt = gbFrames; gbLateAt = gbLate;
   frameLog.push(msg);
   console.log(msg);
   c0LcdAt = c0Lcd; c0AudioAt = c0Audio; spiAt = spiBusyCycles;
@@ -254,7 +265,20 @@ const EXIT_AT = Number(process.env.EXIT_AT ?? 0);
 let exitRepeat = Number(process.env.EXIT_REPEAT ?? 1), exitPhase = 0, exitT = 0;
 const MS = SYS_HZ / 1e3;
 let lastFrameNow = 0;
+/* KEYS="30:START:4,60:A+RIGHT:10": from panel frame 30 hold START for 4
+ * frames, and so on. START is held to boot the ROM and let go after frame 2
+ * (frame 1 is the menu's screen clear, before the firmware reads START). */
+const BTN: Record<string, number> = { UP: 2, DOWN: 3, LEFT: 4, RIGHT: 5, A: 6, B: 7, SELECT: 8, START: 9 };
+const KEYS = (process.env.KEYS ?? '').split(',').filter(Boolean).map((k) => {
+  const [f, b, n] = k.split(':');
+  return { from: Number(f), to: Number(f) + Number(n ?? 3), pins: b.split('+').map((x) => BTN[x.toUpperCase()]) };
+});
+function keyScript() {
+  if (!KEYS.length || frames < 2) return;
+  for (let p = 2; p <= 9; p++) mcu.gpio[p].setInputValue(!KEYS.some((k) => frames >= k.from && frames < k.to && k.pins.includes(p)));
+}
 function buttonScript() {
+  keyScript();
   if (!EXIT_AT || exitRepeat <= 0) return;
   if (exitPhase === 0 && frames >= EXIT_AT) { mcu.gpio[PIN.START].setInputValue(true); exitPhase = 1; exitT = now; }
   else if (exitPhase === 1 && now - exitT > 60 * MS) { mcu.gpio[8].setInputValue(false); exitPhase = 2; exitT = now; }
@@ -285,11 +309,41 @@ c1.PC = bv.getUint32(4, true) & ~1;
 
 let done = false;
 const t0 = Date.now();
+/* PROFILE="15-39": sample core 0's PC every 61 loop steps during those
+ * panel frames and print the top functions when the run ends. */
+const PROF = (process.env.PROFILE ?? '').split('-').map(Number);
+const profHits = new Map<string, number>();
+let profTotal = 0;
+const sortedSyms = syms.slice().sort((a, b) => a.lo - b.lo);
+function symAt(pc: number) {
+  let lo = 0, hi = sortedSyms.length - 1, best = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (sortedSyms[m].lo <= pc) { best = m; lo = m + 1; } else hi = m - 1; }
+  return best >= 0 && pc < sortedSyms[best].hi ? sortedSyms[best].name : `0x${pc.toString(16)}`;
+}
+function profSample() {
+  if (PROF.length !== 2 || frames < PROF[0] || frames > PROF[1]) return;
+  const n = c0.waiting ? '(core 0 asleep)' : symAt(c0.PC);
+  profHits.set(n, (profHits.get(n) ?? 0) + 1); profTotal++;
+  if (process.env.PROFILE_PCS && !c0.waiting) pcHits.set(c0.PC, (pcHits.get(c0.PC) ?? 0) + 1);
+}
+const pcHits = new Map<number, number>();
+function profReport() {
+  if (!profTotal) return;
+  console.log(`core 0 profile, frames ${PROF[0]}-${PROF[1]} (${profTotal} samples):`);
+  [...profHits].sort((a, b) => b[1] - a[1]).slice(0, 20)
+    .forEach(([n, h]) => console.log(`  ${(100 * h / profTotal).toFixed(1).padStart(5)}%  ${n}`));
+  if (process.env.PROFILE_PCS) fs.writeFileSync(`${outDir}/pcs.txt`, [...pcHits].sort((a, b) => b[1] - a[1])
+    .map(([pc, h]) => `${pc.toString(16)} ${h}`).join('\n'));
+}
 function finish() {
   if (done) return;
   done = true;
+  profReport();
   const report = {
     frames,
+    gb_frames: gbFrames,
+    gb_frames_late: gbLate,
+    game_speed_pct: gbFrames > 1 ? +(100 * (gbFrames - 1) * (70224 / 4194304) * SYS_HZ / (callAt - firstCall)).toFixed(1) : null,
     spi_hz_actual: Math.round(spiHz),
     madctl: '0x' + madctl.toString(16),
     colmod: '0x' + colmod.toString(16),
@@ -319,6 +373,7 @@ function chunk() {
       const d = c0.cycles - before;
       if (lcdDrawLine && pc >= lcdDrawLine.lo && pc < lcdDrawLine.hi) c0Lcd += d;
       if (i2sWrite && pc >= i2sWrite.lo && pc < i2sWrite.hi) c0Audio += d;
+      if (i2sWrite && pc === i2sWrite.lo) audioCall();
       if (!r1) c1.cycles = c0.cycles;
     } else {
       (mcu as any).isCore0Running = false;
@@ -328,6 +383,7 @@ function chunk() {
     now = Math.min(r0 ? c0.cycles : Infinity, r1 ? c1.cycles : Infinity);
     if (!isFinite(now)) now = Math.max(c0.cycles, c1.cycles);
     clockPIO();
+    if (i % 61 === 0) profSample();
     if ((i & 1023) === 0) { buttonScript(); stallCheck(); }
     const us = now * 1e6 / SYS_HZ;
     if (us > clock.micros) { clock.advance(us - clock.micros); clock.micros = us; }

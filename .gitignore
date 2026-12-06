@@ -1,3 +1,5 @@
 build
 uf2
 build-*/
+*.orig
+build-*.log
