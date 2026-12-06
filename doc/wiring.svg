@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 900" width="1180" height="900" role="img" aria-label="Wiring of the Pico-GB handheld: Raspberry Pi Pico to 8 buttons, the 1.8 inch ST7735 display with its SD card slot, and a MAX98357A I2S amplifier">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="Inter, Helvetica, Arial, sans-serif">
+<text x="40" y="44" font-size="22" fill="#212529" text-anchor="start" font-weight="700">Pico-GB with a 1.8" ST7735 + SD module: wiring</text>
+<text x="40" y="68" font-size="13" fill="#868e96" text-anchor="start" font-weight="400">Pico seen from the top, USB on the left. Match module pins by their printed label: the header order varies by maker.</text>
+<rect x="190" y="300" width="625" height="240" rx="10" fill="#2b8a3e"/>
+<rect x="168" y="398.0" width="34" height="44" rx="4" fill="#ced4da" stroke="#868e96"/>
+<text x="160" y="424.0" font-size="11" fill="#868e96" text-anchor="end" font-weight="400">USB</text>
+<rect x="462.5" y="380.0" width="80" height="80" rx="4" fill="#212529"/>
+<text x="502.5" y="425.0" font-size="13" fill="#f8f9fa" text-anchor="middle" font-weight="700">RP2040</text>
+<text x="652.5" y="425.0" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="700">Raspberry Pi Pico</text>
+<polyline points="293,112 557,112" fill="none" stroke="#343a40" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="425,112 425,318" fill="none" stroke="#343a40" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="287" y="116" font-size="11" fill="#343a40" text-anchor="end" font-weight="700">GND</text>
+<polyline points="305,318 305,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="305,172 305,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="305" cy="214" r="3" fill="#d9480f"/><circle cx="305" cy="172" r="3" fill="#d9480f"/>
+<line x1="314" y1="168" x2="314" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="314" y1="193" x2="320" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="301" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 301 262)">UP</text>
+<polyline points="335,318 335,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="335,172 335,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="335" cy="214" r="3" fill="#d9480f"/><circle cx="335" cy="172" r="3" fill="#d9480f"/>
+<line x1="344" y1="168" x2="344" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="344" y1="193" x2="350" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="331" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 331 262)">DOWN</text>
+<polyline points="365,318 365,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="365,172 365,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="365" cy="214" r="3" fill="#d9480f"/><circle cx="365" cy="172" r="3" fill="#d9480f"/>
+<line x1="374" y1="168" x2="374" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="374" y1="193" x2="380" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="361" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 361 262)">LEFT</text>
+<polyline points="395,318 395,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="395,172 395,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="395" cy="214" r="3" fill="#d9480f"/><circle cx="395" cy="172" r="3" fill="#d9480f"/>
+<line x1="404" y1="168" x2="404" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="404" y1="193" x2="410" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="391" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 391 262)">RIGHT</text>
+<polyline points="455,318 455,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="455,172 455,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="455" cy="214" r="3" fill="#d9480f"/><circle cx="455" cy="172" r="3" fill="#d9480f"/>
+<line x1="464" y1="168" x2="464" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="464" y1="193" x2="470" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="451" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 451 262)">A</text>
+<polyline points="485,318 485,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="485,172 485,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="485" cy="214" r="3" fill="#d9480f"/><circle cx="485" cy="172" r="3" fill="#d9480f"/>
+<line x1="494" y1="168" x2="494" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="494" y1="193" x2="500" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="481" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 481 262)">B</text>
+<polyline points="515,318 515,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="515,172 515,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="515" cy="214" r="3" fill="#d9480f"/><circle cx="515" cy="172" r="3" fill="#d9480f"/>
+<line x1="524" y1="168" x2="524" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="524" y1="193" x2="530" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="511" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 511 262)">SELECT</text>
+<polyline points="545,318 545,214" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="545,172 545,112" fill="none" stroke="#d9480f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="545" cy="214" r="3" fill="#d9480f"/><circle cx="545" cy="172" r="3" fill="#d9480f"/>
+<line x1="554" y1="168" x2="554" y2="218" stroke="#d9480f" stroke-width="2.5"/>
+<line x1="554" y1="193" x2="560" y2="193" stroke="#d9480f" stroke-width="2"/>
+<text x="541" y="262" font-size="11" fill="#d9480f" text-anchor="start" font-weight="700" transform="rotate(-90 541 262)">START</text>
+<circle cx="425" cy="112" r="4" fill="#343a40"/>
+<text x="425.0" y="92" font-size="12" fill="#d9480f" text-anchor="middle" font-weight="600">Buttons: one side to the GPIO, other side to GND (internal pull-ups)</text>
+<rect x="880" y="215" width="250" height="360" rx="8" fill="#c92a2a" opacity="0.9"/>
+<rect x="902" y="297" width="206" height="186" rx="3" fill="#212529"/>
+<text x="1005.0" y="385.0" font-size="15" fill="#f8f9fa" text-anchor="middle" font-weight="700">1.8" ST7735</text>
+<text x="1005.0" y="407.0" font-size="12" fill="#ced4da" text-anchor="middle" font-weight="400">128 x 160 TFT</text>
+<text x="1005.0" y="427.0" font-size="11" fill="#ced4da" text-anchor="middle" font-weight="400">microSD slot on the back</text>
+<polyline points="925,215 925,190 785,190 785,318" fill="none" stroke="#1864ab" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="919" y="209" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="925" y="237" font-size="10" fill="#ffffff" text-anchor="end" font-weight="700" transform="rotate(-90 925 237)">SD_MOSI</text>
+<polyline points="965,215 965,170 755,170 755,318" fill="none" stroke="#1864ab" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="959" y="209" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="965" y="237" font-size="10" fill="#ffffff" text-anchor="end" font-weight="700" transform="rotate(-90 965 237)">SD_SCK</text>
+<polyline points="1005,215 1005,150 695,150 695,318" fill="none" stroke="#1864ab" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="999" y="209" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1005" y="237" font-size="10" fill="#ffffff" text-anchor="end" font-weight="700" transform="rotate(-90 1005 237)">SD_CS</text>
+<polyline points="1045,215 1045,130 665,130 665,318" fill="none" stroke="#1864ab" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1039" y="209" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1045" y="237" font-size="10" fill="#ffffff" text-anchor="end" font-weight="700" transform="rotate(-90 1045 237)">SD_MISO</text>
+<text x="985.0" y="116" font-size="12" fill="#1864ab" text-anchor="middle" font-weight="700">SD card: SPI1</text>
+<polyline points="902,575 902,600 755,600 755,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="896" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="902" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 902 561)">CS</text>
+<polyline points="930,575 930,614 695,614 695,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="924" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="930" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 930 561)">SCL / SCK</text>
+<polyline points="958,575 958,628 665,628 665,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="952" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="958" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 958 561)">SDA / MOSI</text>
+<polyline points="986,575 986,642 635,642 635,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="980" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="986" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 986 561)">A0 / DC</text>
+<polyline points="1014,575 1014,656 605,656 605,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1008" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1014" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 1014 561)">RESET</text>
+<polyline points="1042,575 1042,670 575,670 575,522" fill="none" stroke="#343a40" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1036" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1042" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 1042 561)">GND</text>
+<polyline points="1070,575 1070,684 545,684 545,522" fill="none" stroke="#7048e8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1064" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1070" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 1070 561)">LED / BL</text>
+<polyline points="1098,575 1098,698 335,698 335,522" fill="none" stroke="#c92a2a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1092" y="569" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="1098" y="561" font-size="10" fill="#ffffff" text-anchor="start" font-weight="700" transform="rotate(-90 1098 561)">VCC</text>
+<text x="1000" y="745" font-size="12" fill="#7048e8" text-anchor="middle" font-weight="700">Display: SPI0</text>
+<rect x="180" y="770" width="360" height="80" rx="8" fill="#e3fafc" stroke="#0c8599" stroke-width="2"/>
+<text x="380.0" y="834" font-size="13" fill="#0c8599" text-anchor="middle" font-weight="700">MAX98357A I2S amplifier</text>
+<polyline points="215,522 215,770" fill="none" stroke="#c92a2a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="209" y="764" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="215" y="794" font-size="11" fill="#212529" text-anchor="middle" font-weight="700">VIN</text>
+<polyline points="275,522 275,770" fill="none" stroke="#343a40" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="269" y="764" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="275" y="794" font-size="11" fill="#212529" text-anchor="middle" font-weight="700">GND</text>
+<polyline points="395,522 395,770" fill="none" stroke="#0c8599" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="389" y="764" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="395" y="794" font-size="11" fill="#212529" text-anchor="middle" font-weight="700">LRC</text>
+<polyline points="455,522 455,770" fill="none" stroke="#0c8599" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="449" y="764" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="455" y="794" font-size="11" fill="#212529" text-anchor="middle" font-weight="700">BCLK</text>
+<polyline points="485,522 485,770" fill="none" stroke="#0c8599" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="479" y="764" width="12" height="12" fill="#ffd43b" stroke="#495057"/>
+<text x="485" y="794" font-size="11" fill="#212529" text-anchor="middle" font-weight="700">DIN</text>
+<rect x="570" y="788" width="44" height="44" rx="22" fill="#f1f3f5" stroke="#343a40"/>
+<text x="592" y="814" font-size="11" fill="#212529" text-anchor="middle" font-weight="400">spk</text>
+<polyline points="540,800 570,800" fill="none" stroke="#343a40" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="540,820 570,820" fill="none" stroke="#343a40" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="215" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="215" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 215 332)" dominant-baseline="middle" font-weight="400">GP0</text>
+<circle cx="245" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="245" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 245 332)" dominant-baseline="middle" font-weight="400">GP1</text>
+<circle cx="275" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="275" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 275 332)" dominant-baseline="middle" font-weight="400">GND</text>
+<circle cx="305" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="305" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 305 332)" dominant-baseline="middle" font-weight="700">GP2</text>
+<circle cx="335" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="335" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 335 332)" dominant-baseline="middle" font-weight="700">GP3</text>
+<circle cx="365" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="365" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 365 332)" dominant-baseline="middle" font-weight="700">GP4</text>
+<circle cx="395" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="395" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 395 332)" dominant-baseline="middle" font-weight="700">GP5</text>
+<circle cx="425" cy="318" r="7" fill="#343a40" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="425" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 425 332)" dominant-baseline="middle" font-weight="700">GND</text>
+<circle cx="455" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="455" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 455 332)" dominant-baseline="middle" font-weight="700">GP6</text>
+<circle cx="485" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="485" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 485 332)" dominant-baseline="middle" font-weight="700">GP7</text>
+<circle cx="515" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="515" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 515 332)" dominant-baseline="middle" font-weight="700">GP8</text>
+<circle cx="545" cy="318" r="7" fill="#d9480f" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="545" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 545 332)" dominant-baseline="middle" font-weight="700">GP9</text>
+<circle cx="575" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="575" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 575 332)" dominant-baseline="middle" font-weight="400">GND</text>
+<circle cx="605" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="605" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 605 332)" dominant-baseline="middle" font-weight="400">GP10</text>
+<circle cx="635" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="635" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 635 332)" dominant-baseline="middle" font-weight="400">GP11</text>
+<circle cx="665" cy="318" r="7" fill="#1864ab" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="665" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 665 332)" dominant-baseline="middle" font-weight="700">GP12</text>
+<circle cx="695" cy="318" r="7" fill="#1864ab" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="695" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 695 332)" dominant-baseline="middle" font-weight="700">GP13</text>
+<circle cx="725" cy="318" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="725" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 725 332)" dominant-baseline="middle" font-weight="400">GND</text>
+<circle cx="755" cy="318" r="7" fill="#1864ab" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="755" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 755 332)" dominant-baseline="middle" font-weight="700">GP14</text>
+<circle cx="785" cy="318" r="7" fill="#1864ab" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="785" y="332" font-size="10" fill="#f8f9fa" text-anchor="end" transform="rotate(-90 785 332)" dominant-baseline="middle" font-weight="700">GP15</text>
+<circle cx="785" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="785" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 785 508)" dominant-baseline="middle" font-weight="400">GP16</text>
+<circle cx="755" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="755" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 755 508)" dominant-baseline="middle" font-weight="700">GP17</text>
+<circle cx="725" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="725" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 725 508)" dominant-baseline="middle" font-weight="400">GND</text>
+<circle cx="695" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="695" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 695 508)" dominant-baseline="middle" font-weight="700">GP18</text>
+<circle cx="665" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="665" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 665 508)" dominant-baseline="middle" font-weight="700">GP19</text>
+<circle cx="635" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="635" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 635 508)" dominant-baseline="middle" font-weight="700">GP20</text>
+<circle cx="605" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="605" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 605 508)" dominant-baseline="middle" font-weight="700">GP21</text>
+<circle cx="575" cy="522" r="7" fill="#343a40" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="575" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 575 508)" dominant-baseline="middle" font-weight="700">GND</text>
+<circle cx="545" cy="522" r="7" fill="#7048e8" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="545" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 545 508)" dominant-baseline="middle" font-weight="700">GP22</text>
+<circle cx="515" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="515" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 515 508)" dominant-baseline="middle" font-weight="400">RUN</text>
+<circle cx="485" cy="522" r="7" fill="#0c8599" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="485" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 485 508)" dominant-baseline="middle" font-weight="700">GP26</text>
+<circle cx="455" cy="522" r="7" fill="#0c8599" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="455" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 455 508)" dominant-baseline="middle" font-weight="700">GP27</text>
+<circle cx="425" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="425" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 425 508)" dominant-baseline="middle" font-weight="400">AGND</text>
+<circle cx="395" cy="522" r="7" fill="#0c8599" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="395" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 395 508)" dominant-baseline="middle" font-weight="700">GP28</text>
+<circle cx="365" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="365" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 365 508)" dominant-baseline="middle" font-weight="400">VREF</text>
+<circle cx="335" cy="522" r="7" fill="#c92a2a" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="335" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 335 508)" dominant-baseline="middle" font-weight="700">3V3</text>
+<circle cx="305" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="305" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 305 508)" dominant-baseline="middle" font-weight="400">3V3_EN</text>
+<circle cx="275" cy="522" r="7" fill="#343a40" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="275" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 275 508)" dominant-baseline="middle" font-weight="700">GND</text>
+<circle cx="245" cy="522" r="7" fill="#e9ecef" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="245" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 245 508)" dominant-baseline="middle" font-weight="400">VSYS</text>
+<circle cx="215" cy="522" r="7" fill="#c92a2a" stroke="#f8f9fa" stroke-width="1.5"/>
+<text x="215" y="508" font-size="10" fill="#f8f9fa" text-anchor="start" transform="rotate(-90 215 508)" dominant-baseline="middle" font-weight="700">VBUS</text>
+<text x="182" y="322" font-size="10" fill="#868e96" text-anchor="end" font-weight="400">pin 1</text>
+<text x="823" y="322" font-size="10" fill="#868e96" text-anchor="start" font-weight="400">20</text>
+<text x="182" y="526" font-size="10" fill="#868e96" text-anchor="end" font-weight="400">pin 40</text>
+<text x="823" y="526" font-size="10" fill="#868e96" text-anchor="start" font-weight="400">21</text>
+<rect x="600" y="870" width="14" height="14" rx="3" fill="#d9480f"/>
+<text x="620" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Buttons</text>
+<rect x="679" y="870" width="14" height="14" rx="3" fill="#1864ab"/>
+<text x="699" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">SD card, SPI1</text>
+<rect x="800" y="870" width="14" height="14" rx="3" fill="#7048e8"/>
+<text x="820" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Display, SPI0</text>
+<rect x="921" y="870" width="14" height="14" rx="3" fill="#0c8599"/>
+<text x="941" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">I2S audio</text>
+<rect x="1014" y="870" width="14" height="14" rx="3" fill="#c92a2a"/>
+<text x="1034" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Power</text>
+<rect x="1079" y="870" width="14" height="14" rx="3" fill="#343a40"/>
+<text x="1099" y="881" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Ground</text>
+</g></svg>
