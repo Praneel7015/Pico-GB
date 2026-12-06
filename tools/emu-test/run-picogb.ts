@@ -26,7 +26,8 @@ import { GPIOPinState } from './rp2040js-core1/dist/cjs/gpio-pin';
 
 const [uf2Path, elfPath, romPath, outDir, framesArg] = process.argv.slice(2);
 const FRAMES = Number(framesArg ?? 12);
-const SYS_HZ = 266e6; // Pico-GB sets 266 MHz; clk_peri runs from clk_sys.
+const SYS_HZ = Number(process.env.SYS_HZ ?? 266e6); // Pico-GB 266 MHz, Doom 270 MHz; clk_peri = clk_sys.
+const PERI_HZ = Number(process.env.PERI_HZ ?? SYS_HZ); // SDK 2.x leaves clk_peri at 48 MHz unless told otherwise
 const PIN = { CS: 17, DC: 20, RST: 21, LED: 22, START: 9 };
 const W = 160, H = 128;
 fs.mkdirSync(outDir, { recursive: true });
@@ -56,10 +57,14 @@ while (fs.readSync(fd, blk) === 512) {
   const { flashAddress, payload } = decodeBlock(blk);
   mcu.flash.set(payload, flashAddress - 0x10000000);
 }
-mcu.flash.set(fs.readFileSync(romPath), 1024 * 1024);
+mcu.flash.set(fs.readFileSync(romPath), Number(process.env.ROM_OFF ?? 1024 * 1024));
+for (const extra of (process.env.EXTRA_UF2 ?? '').split(',').filter(Boolean)) {
+  const d = fs.readFileSync(extra);
+  for (let i = 0; i + 512 <= d.length; i += 512) { const { flashAddress, payload } = decodeBlock(d.subarray(i, i + 512)); mcu.flash.set(payload, flashAddress - 0x10000000); }
+}
 
 for (let p = 2; p <= 9; p++) mcu.gpio[p].setInputValue(true); // buttons released
-mcu.gpio[PIN.START].setInputValue(false); // hold START: boot the ROM in flash
+mcu.gpio[PIN.START].setInputValue(process.env.HOLD_START === '0'); // hold START: boot the ROM in flash
 
 mcu.uart[0].onByte = (b) => process.stdout.write(new Uint8Array([b]));
 
@@ -123,7 +128,7 @@ function endFrame() {
   console.log(msg);
   c0LcdAt = c0Lcd; c0AudioAt = c0Audio; spiAt = spiBusyCycles;
   lastFrameAt = now; pixelsThisFrame = 0; lastFrameNow = now;
-  if ([1, 3, 6].includes(frames) || frames >= FRAMES || process.env.ALLPNG) savePng(`${outDir}/frame${String(frames).padStart(3, '0')}.png`);
+  if ([1, 3, 6].includes(frames) || frames >= FRAMES || process.env.ALLPNG || (process.env.PNG_EVERY && frames % Number(process.env.PNG_EVERY) === 0)) savePng(`${outDir}/frame${String(frames).padStart(3, '0')}.png`);
   if (frames >= FRAMES) finish();
 }
 
@@ -180,10 +185,11 @@ function wordDone(w: { value: number; bits: number; dc: boolean; cs: boolean }) 
 
 spi0.onTransmit = (value: number) => {
   const div = spi0.clockDivisor * (1 + ((spi0.control0 >> 8) & 0xff));
-  spiHz = SYS_HZ / div;
+  spiHz = PERI_HZ / div;
   const bits = spi0.dataBits;
-  pending = { value, bits, doneAt: now + bits * div, dc: dcOut(), cs: csOut() };
-  spiBusyCycles += bits * div;
+  const cyc = Math.ceil(bits * div * SYS_HZ / PERI_HZ);
+  pending = { value, bits, doneAt: now + cyc, dc: dcOut(), cs: csOut() };
+  spiBusyCycles += cyc;
 };
 // A line that changes while a word is in flight corrupts that word.
 mcu.gpio[PIN.DC].addListener(() => { if (pending) err('DC changed while SPI word in flight'); });
@@ -274,7 +280,7 @@ const KEYS = (process.env.KEYS ?? '').split(',').filter(Boolean).map((k) => {
   return { from: Number(f), to: Number(f) + Number(n ?? 3), pins: b.split('+').map((x) => BTN[x.toUpperCase()]) };
 });
 function keyScript() {
-  if (!KEYS.length || frames < 2) return;
+  if (!KEYS.length || (frames < 2 && process.env.HOLD_START !== '0')) return;
   for (let p = 2; p <= 9; p++) mcu.gpio[p].setInputValue(!KEYS.some((k) => frames >= k.from && frames < k.to && k.pins.includes(p)));
 }
 function buttonScript() {
@@ -287,7 +293,7 @@ function buttonScript() {
 }
 /* stall detector: no panel frame for 300 ms of emulated time */
 function stallCheck() {
-  if (frames > 0 && now - lastFrameNow > 3000 * MS && exitPhase === 0) {
+  if (!process.env.NO_STALL && frames > 0 && now - lastFrameNow > 3000 * MS && exitPhase === 0) {
     console.log(`STALL: no complete panel frame for 3 s (frames=${frames})`);
     err('stall: no frame for 3 s');
     const f = (pc: number) => { const q = syms.find((z) => pc >= z.lo && pc < z.hi); return q ? q.name : pc.toString(16); };
@@ -299,7 +305,95 @@ function stallCheck() {
 }
 
 /* SD card absent: MISO idles high. */
-(mcu.spi[1] as any).onTransmit = () => (mcu.spi[1] as any).completeTransmit(0xff);
+/* SD_IMG=card.img: an SD card in SPI mode (SDHC, block addressed) on SPI1, CS GP13. */
+const SD_IMG = process.env.SD_IMG;
+const sdImg = SD_IMG ? fs.readFileSync(SD_IMG) : null;
+let sdCmd: number[] = [], sdOut: number[] = [], sdAcmd = false, sdIdle = true, sdReads = 0;
+(mcu.spi[1] as any).onTransmit = (v: number) => {
+  const spi1 = mcu.spi[1] as any;
+  if (!sdImg || mcu.gpio[13].outputValue) { sdCmd = []; spi1.completeTransmit(0xff); return; }
+  let r = sdOut.length ? sdOut.shift()! : 0xff;
+  if (sdCmd.length || (v & 0xc0) === 0x40) {
+    sdCmd.push(v);
+    if (sdCmd.length === 6) {
+      const c = sdCmd[0] & 0x3f, arg = ((sdCmd[1] << 24) | (sdCmd[2] << 16) | (sdCmd[3] << 8) | sdCmd[4]) >>> 0;
+      sdCmd = [];
+      const r1 = () => (sdIdle ? 1 : 0);
+      if (sdAcmd && c === 41) { sdIdle = false; sdOut = [0xff, 0x00]; }
+      else if (c === 0) { sdIdle = true; sdOut = [0xff, 0x01]; }
+      else if (c === 8) sdOut = [0xff, r1(), 0, 0, 1, arg & 0xff];
+      else if (c === 55) sdOut = [0xff, r1()];
+      else if (c === 58) sdOut = [0xff, r1(), 0xc0, 0xff, 0x80, 0x00];
+      else if (c === 16) sdOut = [0xff, r1()];
+      else if (c === 17) {
+        const off = arg * 512; sdReads++;
+        const blk = off + 512 <= sdImg.length ? sdImg.subarray(off, off + 512) : new Uint8Array(512);
+        sdOut = [0xff, 0x00, 0xff, 0xff, 0xfe, ...blk, 0x12, 0x34];
+      } else sdOut = [0xff, 0x04]; // illegal command
+      sdAcmd = c === 55;
+    }
+  }
+  spi1.completeTransmit(r);
+};
+
+/* Flash writes: rp2040js ignores the SSI commands the boot ROM sends, so do the
+ * ROM's flash_range_erase ('RE') / flash_range_program ('RP') here. */
+const romBytes = new Uint8Array(bootromB1.buffer, bootromB1.byteOffset, bootromB1.byteLength);
+const rom16 = (a: number) => romBytes[a] | (romBytes[a + 1] << 8);
+const romFn: Record<number, string> = {};
+for (let t = rom16(0x14); rom16(t); t += 4) romFn[rom16(t + 2) & ~1] = String.fromCharCode(rom16(t) & 0xff, rom16(t) >> 8);
+let flashErased = 0, flashProgrammed = 0;
+function romHook(core: any) {
+  const fn = romFn[core.PC];
+  if (fn !== 'RE' && fn !== 'RP') return;
+  const r = core.registers;
+  if (fn === 'RE') { mcu.flash.fill(0xff, r[0], r[0] + r[1]); flashErased += r[1]; }
+  else { for (let i = 0; i < r[2]; i++) mcu.flash[r[0] + i] = mcu.readUint8(r[1] + i); flashProgrammed += r[2]; }
+  core.PC = r[14] & ~1;
+  core.cycles += fn === 'RE' ? Math.round((r[1] / 4096) * 45e-3 * SYS_HZ) : Math.round((r[2] / 256) * 0.7e-3 * SYS_HZ);
+}
+
+/* Watchdog: scratch registers survive; CTRL.TRIGGER reboots both cores into boot2. */
+const wd = new Uint32Array(16);
+let reboots = 0;
+function reboot() {
+  reboots++;
+  console.log(`[watchdog] reboot #${reboots} at ${(now / SYS_HZ * 1e3).toFixed(1)} ms, scratch0=0x${wd[3].toString(16)}`);
+  const k: any = c0;
+  k.registers.fill(0); k.N = k.Z = k.C = k.V = false; k.PM = false;
+  k.SPSEL = 0; k.currentMode = 0; k.IPSR = 0; k.pendingInterrupts = 0; k.enabledInterrupts = 0;
+  k.interruptPriorities = [0xffffffff, 0, 0, 0];
+  k.pendingPendSV = k.pendingSVCall = k.pendingSystick = false; k.VTOR = 0; k.waiting = false;
+  c0.PC = 0x10000000; c0.SP = 0x20041f00; k.bankedSP = c0.SP;
+  resetCore1(); c1.stopped = false;
+}
+(mcu as any).peripherals[0x40058] = {
+  readUint32: (o: number) => (o === 8 ? 0 : wd[o >> 2]),
+  readUint32ViaCore(o: number) { return this.readUint32(o); },
+  writeUint32(o: number, v: number) {
+    wd[o >> 2] = v >>> 0;
+    if (o === 0 && (v & 0x80000000)) reboot();
+  },
+  writeUint32ViaCore(o: number, v: number) { this.writeUint32(o, v); },
+  writeUint32Atomic(o: number, v: number, t: number) {
+    const cur = wd[o >> 2];
+    this.writeUint32(o, t === 2 ? cur | v : t === 3 ? cur & ~v : t === 1 ? cur ^ v : v);
+  },
+};
+
+/* KEYS_MS="1500:A:200,4000:DOWN:100": hold buttons by emulated milliseconds.
+ * PNG_MS="3000,9000": save the panel at those times. */
+const KEYS_MS = (process.env.KEYS_MS ?? '').split(',').filter(Boolean).map((k) => {
+  const [t, b, d] = k.split(':');
+  return { from: Number(t), to: Number(t) + Number(d ?? 150), pins: b.split('+').map((x) => BTN[x.toUpperCase()]) };
+});
+const PNG_MS = (process.env.PNG_MS ?? '').split(',').filter(Boolean).map(Number);
+function msScript() {
+  const ms = now / MS;
+  if (KEYS_MS.length)
+    for (let p = 2; p <= 9; p++) mcu.gpio[p].setInputValue(!KEYS_MS.some((k) => ms >= k.from && ms < k.to && k.pins.includes(p)));
+  while (PNG_MS.length && ms >= PNG_MS[0]) { const t = PNG_MS.shift()!; savePng(`${outDir}/t${String(t).padStart(6, '0')}ms.png`); console.log(`[png] ${t} ms`); if (!PNG_MS.length && process.env.END_AFTER_PNG) finish(); }
+}
 
 /* ---- boot ---- */
 c0.PC = 0x10000000;
@@ -349,6 +443,8 @@ function finish() {
     colmod: '0x' + colmod.toString(16),
     protocol_errors: Object.fromEntries(errors),
     core1_resets: core1Resets,
+    sd_block_reads: sdReads, flash_erased: flashErased, flash_programmed: flashProgrammed, watchdog_reboots: reboots,
+    counts: Object.fromEntries(countFns.map((c) => [c.n, { hits: c.hits, per_s: c.hits > 1 ? +((c.hits - 1) * SYS_HZ / (c.last - c.first)).toFixed(2) : null }])),
     wall_seconds: (Date.now() - t0) / 1000,
   };
   console.log(JSON.stringify(report, null, 2));
@@ -369,6 +465,8 @@ function chunk() {
     } else if (r0 && (!r1 || c0.cycles <= c1.cycles)) {
       (mcu as any).isCore0Running = true;
       const pc = c0.PC, before = c0.cycles;
+      panicCheck(c0, 'core0');
+      romHook(c0);
       c0.executeInstruction();
       const d = c0.cycles - before;
       if (lcdDrawLine && pc >= lcdDrawLine.lo && pc < lcdDrawLine.hi) c0Lcd += d;
@@ -377,6 +475,8 @@ function chunk() {
       if (!r1) c1.cycles = c0.cycles;
     } else {
       (mcu as any).isCore0Running = false;
+      panicCheck(c1, 'core1');
+      romHook(c1);
       c1.executeInstruction();
       if (!r0) c0.cycles = c1.cycles;
     }
@@ -384,7 +484,7 @@ function chunk() {
     if (!isFinite(now)) now = Math.max(c0.cycles, c1.cycles);
     clockPIO();
     if (i % 61 === 0) profSample();
-    if ((i & 1023) === 0) { buttonScript(); stallCheck(); }
+    if ((i & 1023) === 0) { buttonScript(); msScript(); stallCheck(); }
     const us = now * 1e6 / SYS_HZ;
     if (us > clock.micros) { clock.advance(us - clock.micros); clock.micros = us; }
     if (pending && now >= pending.doneAt) {
@@ -401,6 +501,29 @@ function chunk() {
   }
   if (Date.now() - t0 > WALL_LIMIT) { console.log('wall-clock limit reached'); savePng(`${outDir}/last.png`); finish(); }
   if (!done) setImmediate(chunk);
+}
+const panicSyms = ['panic', 'hard_assertion_failure', '__assert_func', 'isr_hardfault'].map(symRange).filter(Boolean) as any[];
+let panicReported = false;
+/* COUNT_FN=pd_end_frame: count entries (either core) from panel frame COUNT_FROM on, and report a rate. */
+const countFns = (process.env.COUNT_FN ?? '').split(',').filter(Boolean).map((n) => ({ n, r: symRange(n), hits: 0, first: 0, last: 0 }));
+const COUNT_FROM = Number(process.env.COUNT_FROM ?? 0);
+function countCheck(pc: number) {
+  if (frames < COUNT_FROM) return;
+  for (const c of countFns) if (c.r && pc === c.r.lo) { if (!c.hits) c.first = now; c.hits++; c.last = now; }
+}
+function panicCheck(core: any, name: string) {
+  countCheck(core.PC);
+  if (panicReported) return;
+  const pc = core.PC;
+  for (const p of panicSyms) if (pc === p.lo) {
+    panicReported = true;
+    const lr = core.registers[14] >>> 0;
+    console.log(`[panic] ${name} entered ${p.name}, LR=0x${lr.toString(16)} in ${symAt(lr & ~1)}`);
+    // walk the stack for return addresses that land in code
+    const sp = core.SP >>> 0; const outs: string[] = [];
+    for (let i = 0; i < 64 && outs.length < 12; i++) { const v = mcu.readUint32(sp + i * 4) >>> 0; if ((v & 1) && (v >>> 28) <= 2) { const n = symAt(v & ~1); if (!n.startsWith('0x')) outs.push(n); } }
+    console.log(`[panic] stack: ${outs.join(' <- ')}`);
+  }
 }
 console.log(`lcd_draw_line ${lcdDrawLine ? 'found' : 'MISSING'}, i2s_dma_write ${i2sWrite ? 'found' : 'MISSING'}`);
 c0.stopped = false; c1.stopped = false;

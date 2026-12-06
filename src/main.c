@@ -16,6 +16,9 @@
 // Peanut-GB emulator settings
 #define ENABLE_LCD	1
 #define ENABLE_SOUND	1
+#if HANDHELD_APP
+#include "handheld_boot.h"
+#endif
 #define ENABLE_SDCARD	1
 #define PEANUT_GB_HIGH_LCD_ACCURACY 1
 #define PEANUT_GB_USE_BIOS 0
@@ -710,6 +713,12 @@ void rom_file_selector() {
 			/* re-start the last game (no need to reprogram flash) */
 			break;
 		}
+#if HANDHELD_APP
+		if(!select) {
+			/* back to the boot loader's game list (NES, Doom, ...) */
+			handheld_return_to_menu();
+		}
+#endif
 		if(!a | !b) {
 			/* copy the rom from the SD card to flash and start the game */
 			if(load_cart_rom_file(filename[selected]))

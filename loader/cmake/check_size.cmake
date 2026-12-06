@@ -1,0 +1,5 @@
+file(SIZE ${BIN} S)
+if (S GREATER ${LIMIT})
+    message(FATAL_ERROR "${BIN} is ${S} bytes, over the ${LIMIT} byte loader area")
+endif()
+message(STATUS "loader: ${S} of ${LIMIT} bytes")

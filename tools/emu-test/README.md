@@ -55,3 +55,21 @@ Each log line and `report.json` also count emulated Game Boy frames (calls to
 `i2s_dma_write`), so frame skipping doesn't hide slowdowns: `game_speed_pct` is
 Game Boy frames per second against 59.73. It includes boot time, so it is only
 meaningful for long runs.
+
+## Other firmware: Doom, the boot loader
+The same harness runs other RP2040 firmware on the same wiring:
+* `SYS_HZ=270e6 PERI_HZ=48e6`: system and peripheral clocks of the firmware
+  (Doom runs at 270 MHz; pico-sdk 2.x leaves clk_peri at 48 MHz).
+* `ROM_OFF=0x40000`: where the third argument is loaded (e.g. Doom's WAD).
+  `EXTRA_UF2=a.uf2,b.uf2` loads more images. `HOLD_START=0` doesn't hold START.
+* `SD_IMG=card.img`: an SDHC card in SPI mode on SPI1 (CS GP13) backed by a
+  disk image, e.g. `mkfs.fat -F 32` + `mcopy`.
+* Flash erase/program through the boot ROM are carried out (rp2040js ignores
+  the SSI commands), and a watchdog reboot restarts both cores with the scratch
+  registers kept, so the loader's install-and-reboot flow runs.
+* `KEYS_MS="1500:DOWN:200,2200:A:200"` presses buttons by emulated time;
+  `PNG_MS="2000,9000" [END_AFTER_PNG=1]` saves the panel at those times;
+  `NO_STALL=1` turns off the stall detector (menus sit still).
+* `COUNT_FN=pd_end_frame COUNT_FROM=200`: count calls of a function from a
+  panel frame on and report the rate.
+* A function entering `panic` or `hard_assertion_failure` prints its caller.

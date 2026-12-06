@@ -28,7 +28,8 @@ Third-party code in this repository keeps its own licence:
   Copyright (C) 2019-2022 Mahyar Koshkouei. Permission to use, copy, modify,
   and/or distribute this software for any purpose with or without fee is
   hereby granted (see the file headers). The 8x8 font in src/mk_st7735.c is
-  copied from src/mk_ili9225.c under these terms.
+  copied from src/mk_ili9225.c under these terms, and loader/font8x8.h is
+  repacked from it.
 * inc/peanut_gb.h: MIT, Copyright (c) 2018-2023 Mahyar Koshkouei; Game Boy Color extension by froggestspirit, via tobigun/Pico-GB (same licence)
 * ext/minigb_apu: MIT, see ext/minigb_apu/LICENSE
 * ext/FatFs_SPI: Apache License 2.0, see ext/FatFs_SPI/LICENSE
