@@ -17,8 +17,22 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 * **ROM loader fixes:** ROMs too big for the flash are refused instead of overwriting the firmware, the flash read-back check works, and the menu and loader no longer overflow the 4 KiB stack.
 * **SD-card boot loader** (`loader/`): keep several games on the SD card (this Game Boy emulator, Doom, ...) and pick one at power-on (hold SELECT). Its list includes the `.gb`/`.gbc` ROMs, which start straight away. Build with `-DHANDHELD_APP=ON` to get the Game Boy `.uf2` for it. See [loader/README.md](loader/README.md).
 * **Auto-save:** when a game saves (writes its battery RAM), the save is copied to the SD card 1 to 5 seconds later, so switching off or changing games a few seconds after saving doesn't lose it. (Upstream only saved on SELECT+START, which still works.) The sound pauses for a moment while the card is written.
-* **Doom** for the same hardware lives in a separate repository (GPL-2): a port of kilograham's rp2040-doom to this display and these buttons, 160x100 letterboxed. See the loader README.
+* **Other emulators and Doom** for the same handheld live in their own forks and go on the SD card next to this one (see the table below and [loader/README.md](loader/README.md)).
 * **Emulator test bench** (`tools/emu-test/`): runs the real firmware on a dual-core RP2040 emulator with a model of the ST7735, checks the SPI protocol, and saves screenshots.
+
+### Everything the handheld runs
+
+| System | File on the card | Games | Saves on the SD card | Repository (branch `st7735`) | Licence |
+|---|---|---|---|---|---|
+| Game Boy / Color | `Game Boy.uf2` | `.gb` `.gbc` | yes | this one | MIT |
+| NES | `NES.uf2` | `.nes` (mappers InfoNES supports) | yes (battery saves) | [Praneel7015/PicoSystem_InfoNes](https://github.com/Praneel7015/PicoSystem_InfoNes) | GPL-3 |
+| Master System / Game Gear / SG-1000 | `SMS.uf2` | `.sms` `.gg` `.sg` | yes (battery saves) | [Praneel7015/pico-smsplus](https://github.com/Praneel7015/pico-smsplus) | GPL-3 |
+| ZX Spectrum 48K | `ZX.uf2` | `.z80` snapshots | no (the machine had none) | [Praneel7015/zx2040](https://github.com/Praneel7015/zx2040) | MIT |
+| Doom | `Doom.uf2` (one per WAD) | shareware Doom; Freedoom, full games and vanilla mods on boards with more flash | yes (6 slots per WAD) | [Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom) | GPL-2 |
+
+Bring your own games: the repositories include no commercial ROMs or WADs
+(the Doom repository has id Software's freely distributable shareware WAD,
+as upstream).
 
 | Boot loader | Doom (E1M1) |
 |---|---|
