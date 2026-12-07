@@ -70,7 +70,8 @@
 #define ST7735_SPI_DIV 12
 #endif
 #ifndef ST7735_RING
-#define ST7735_RING 32		/* lines; 32 * 320 B = 10 KiB of RAM */
+#define ST7735_RING 24		/* lines; 24 * 320 B = 7.5 KiB of RAM (leaves the heap
+				   room for FatFs after the audio buffers) */
 #endif
 #if (ST7735_SPI_DIV < 2) || (ST7735_SPI_DIV % 2) || (ST7735_SPI_DIV > 512)
 #error "ST7735_SPI_DIV must be even, 2..512"

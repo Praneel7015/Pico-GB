@@ -18,7 +18,7 @@ is built by GitHub Actions (`.github/workflows/handheld.yml`), and a tag like
 * **ST7735 driver** (`src/mk_st7735.c`), drop-in for the existing `mk_ili9225_*` calls.
 * **No cropping.** The Game Boy picture is 160x144 and the panel is 160x128. The default *fit* mode scales it by 8/9 both ways to 143x128 and keeps the aspect ratio, with bars on the sides. Every ninth line and column is blended with its neighbour instead of dropped, so thin details (text) stay visible.
 * **Bar colour and scaling mode** are build options.
-* **Faster display path.** Each line goes into a 32-line ring buffer and DMA sends it to the panel in the background. There's one draw window per frame instead of three commands per line, so the emulator core no longer waits on the SPI bus line by line.
+* **Faster display path.** Each line goes into a 24-line ring buffer and DMA sends it to the panel in the background. There's one draw window per frame instead of three commands per line, so the emulator core no longer waits on the SPI bus line by line.
 * **SPI clock fixed.** Upstream overclocks to 266 MHz but tells the SDK the peripheral clock is 125 MHz, so its "30 MHz" SPI really ran at 44.3 MHz. The ST7735 build sets the divider directly: 22.2 MHz by default, which still keeps full speed. The ST7735 datasheet rates the bus at 15 MHz; most modules run well above that, and `ST7735_SPI_DIV=18` gives an in-spec 14.8 MHz at about 50 fps.
 * **Backlight:** GP22 drives the BL pin directly. If your screen is dim, connect BL to 3V3 instead.
 * **Game Boy Color games** (`.gbc`), using the colour extension of Peanut-GB by froggestspirit, as packaged in [tobigun/Pico-GB](https://github.com/tobigun/Pico-GB). See [Game Boy Color](#game-boy-color) below.
