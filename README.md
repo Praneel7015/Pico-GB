@@ -28,11 +28,13 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 | NES | `NES.uf2` | `.nes` (mappers InfoNES supports) | yes (battery saves) | [Praneel7015/PicoSystem_InfoNes](https://github.com/Praneel7015/PicoSystem_InfoNes) | GPL-3 |
 | Master System / Game Gear / SG-1000 | `SMS.uf2` | `.sms` `.gg` `.sg` | yes (battery saves) | [Praneel7015/pico-smsplus](https://github.com/Praneel7015/pico-smsplus) | GPL-3 |
 | ZX Spectrum 48K | `ZX.uf2` | `.z80` snapshots | no (the machine had none) | [Praneel7015/zx2040](https://github.com/Praneel7015/zx2040) | MIT |
-| Doom | `Doom.uf2` (one per WAD) | shareware Doom; Freedoom, full games and vanilla mods on boards with more flash | yes (6 slots per WAD) | [Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom) | GPL-2 |
+| Doom | `Doom.uf2` (one per WAD) | shareware Doom; the full games and small vanilla mods on boards with more flash (Freedoom's levels are too big for the RAM) | yes (6 slots per WAD) | [Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom) | GPL-2 |
 
-Bring your own games: the repositories include no commercial ROMs or WADs
-(the Doom repository has id Software's freely distributable shareware WAD,
-as upstream).
+Bring your own games: the repositories include no commercial ROMs or WADs.
+The Doom repository keeps upstream's copy of the shareware Doom episode in
+its compressed format (`doom1.whx`), which comes under id Software's
+shareware licence, not the GPL. The ZX Spectrum ROM in zx2040 is
+Amstrad's, who allow its use with emulators.
 
 | Boot loader | Doom (E1M1) |
 |---|---|

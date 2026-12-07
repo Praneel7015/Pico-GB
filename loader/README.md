@@ -99,10 +99,12 @@ When the loader starts a ROM, it sets watchdog scratch registers 2 and 3 to
 emulator's fixed address: Game Boy 0x10100000, NES, Sega and ZX Spectrum 0x10080000); the app calls
 `handheld_take_play_request()` once at start-up to find out (and clear it).
 
-Other Doom WADs and mods (Freedoom, Ultimate Doom, Doom II, vanilla
-community WADs) are packed with `tools/handheld/doom_wad.py` in the Doom
-repository, which also checks they can run; see "Other WADs and mods" in its
-`README-st7735.md`. Most need a board with more than 2 MB of flash.
+Other Doom WADs and mods (Ultimate Doom, Doom II, small vanilla community
+WADs) are packed with `tools/handheld/doom_wad.py` in the Doom repository,
+which also checks they can run; see "Other WADs and mods" in its
+`README-st7735.md`. They need a board with more than 2 MB of flash, and
+levels about the size of id's own (the RP2040 has about 56 KB for a level,
+which Freedoom's levels already exceed).
 
 To put a game and its data (such as a WAD) into one file for the card:
 

@@ -36,3 +36,9 @@ Third-party code in this repository keeps its own licence:
   (FatFs ff15 by ChaN: see ext/FatFs_SPI/ff15/LICENSE.txt)
 * tools/emu-test/rp2040js-spi-dma.patch: a change to rp2040js (MIT,
   Copyright (c) Uri Shaked), backported from upstream rp2040js
+
+Screenshots in doc/ show other works and are not covered by the MIT licence
+above: doc/doom-st7735.png shows DOOM (shareware episode, (c) id Software),
+doc/st7735-ucity.png shows uCity by AntonioND (GPL-3.0), and the acid2
+screenshots show test ROMs by Matt Currie (MIT). They are included only to
+show what the display looks like.
