@@ -3,3 +3,5 @@ uf2
 build-*/
 *.orig
 build-*.log
+dist/
+build-ci/

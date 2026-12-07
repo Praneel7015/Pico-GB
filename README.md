@@ -4,6 +4,16 @@ This fork of [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB) adds 
 
 > **AI assistance:** the ST7735 driver, the scaling code, the emulator test bench and this documentation were written with the help of an AI assistant (Anthropic's Claude), then checked by building them, running the firmware on an RP2040 emulator, and an independent AI review. Test it on your own hardware before relying on it, and please report problems in the issues.
 
+## Download
+
+Ready-made files are on the [releases page](https://github.com/Praneel7015/Pico-GB/releases/latest):
+`handheld_loader.uf2` (the SD boot loader, flashed once), `GameBoy.uf2` (for
+the SD card) and `Pico-GB-ST7735.uf2` (Game Boy on its own). The other
+systems' files are in their own releases (see the table below). Every push
+is built by GitHub Actions (`.github/workflows/handheld.yml`), and a tag like
+`st7735-v1.2` publishes a release; `PICO_SDK_PATH=/path/to/pico-sdk
+.github/scripts/build-handheld.sh` builds the same files on a PC.
+
 ## What's new
 * **ST7735 driver** (`src/mk_st7735.c`), drop-in for the existing `mk_ili9225_*` calls.
 * **No cropping.** The Game Boy picture is 160x144 and the panel is 160x128. The default *fit* mode scales it by 8/9 both ways to 143x128 and keeps the aspect ratio, with bars on the sides. Every ninth line and column is blended with its neighbour instead of dropped, so thin details (text) stay visible.
