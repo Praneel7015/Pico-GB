@@ -264,7 +264,7 @@ static const char *install_rom(const fat_entry_t *e, uint32_t base)
 /* ---------------------------------------------------------------- menu ---- */
 
 #define MAX_FILES 64
-#define FILE_EXTS "UF2GB GBCNESSMSGG SG " /* the file kinds: .uf2 apps, then ROMs */
+#define FILE_EXTS "UF2GB GBCNESSMSGG SG Z80" /* the file kinds: .uf2 apps, then ROMs */
 #define ROWS 11
 static fat_entry_t files[MAX_FILES];
 static int nfiles;
@@ -343,7 +343,8 @@ static int wait_button(uint32_t mask)
 
 /* ROMs run on an emulator from the card: Game Boy ("Game Boy.uf2" or
  * GAMEBOY.UF2, any case) for .gb/.gbc, NES (NES.UF2) for .nes, Sega
- * (SMS.UF2 or "Master System.uf2") for .sms/.gg/.sg. The ROM goes to a
+ * (SMS.UF2 or "Master System.uf2") for .sms/.gg/.sg, ZX Spectrum (ZX.UF2
+ * or "ZX Spectrum.uf2") for .z80 snapshots. The ROM goes to a
  * fixed place in flash, after the emulator's code. */
 static const struct emu {
     const char *name[2];
@@ -353,8 +354,9 @@ static const struct emu {
     {{"game boy.uf2", "gameboy.uf2"}, HH_FLASH_BASE + 0x100000u, "NO GAME BOY.UF2"},
     {{"nes.uf2", "nes.uf2"}, HH_FLASH_BASE + 0x80000u, "NO NES.UF2"},
     {{"sms.uf2", "master system.uf2"}, HH_FLASH_BASE + 0x80000u, "NO SMS.UF2"},
+    {{"zx.uf2", "zx spectrum.uf2"}, HH_FLASH_BASE + 0x80000u, "NO ZX.UF2"},
 };
-static const struct emu *emu_for(int kind) { return &emus[kind < 3 ? 0 : kind == 3 ? 1 : 2]; }
+static const struct emu *emu_for(int kind) { return &emus[kind < 3 ? 0 : kind == 3 ? 1 : kind < 7 ? 2 : 3]; }
 
 static bool is_app(const fat_entry_t *e, const struct emu *m)
 {

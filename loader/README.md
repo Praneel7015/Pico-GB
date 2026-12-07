@@ -4,7 +4,9 @@ A small boot loader (15 KB) that lets one Pico run several games: Game Boy
 (this repository), NES ([Praneel7015/PicoSystem_InfoNes](https://github.com/Praneel7015/PicoSystem_InfoNes),
 branch `st7735`), Master System / Game Gear
 ([Praneel7015/pico-smsplus](https://github.com/Praneel7015/pico-smsplus),
-branch `st7735`), Doom ([Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom),
+branch `st7735`), ZX Spectrum
+([Praneel7015/zx2040](https://github.com/Praneel7015/zx2040), branch
+`st7735`), Doom ([Praneel7015/rp2040-doom](https://github.com/Praneel7015/rp2040-doom),
 branch `st7735`) and anything else built for it. Each game is a `.uf2` file on
 the SD card in the display module's slot. The loader copies the one you choose
 into flash and starts it.
@@ -19,8 +21,9 @@ this is a separate implementation under the MIT licence.
 1. Flash `handheld_loader.uf2` once: hold BOOTSEL, plug in USB, drop the file
    on the RPI-RP2 drive.
 2. Copy the game files to the root folder of a FAT16 or FAT32 SD card, for
-   example `Game Boy.uf2`, `NES.uf2`, `SMS.uf2` and `Doom.uf2` (long names
-   are fine), and your ROMs (`.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`).
+   example `Game Boy.uf2`, `NES.uf2`, `SMS.uf2`, `ZX.uf2` and `Doom.uf2`
+   (long names are fine), and your ROMs (`.gb`, `.gbc`, `.nes`, `.sms`,
+   `.gg`, `.sg`, `.z80`).
 3. Switch on while holding **SELECT**. Choose a game with the D-pad and press
    **A**. The loader only rewrites the flash sectors that differ, so going back
    to the game that is already installed is quick.
@@ -39,7 +42,8 @@ ROMs are in the same list. Choosing one installs its emulator (quick if it
 is already installed), copies the ROM to flash and starts the game without
 the emulator's own menu. The emulator files must be called `Game Boy.uf2`
 (or `GAMEBOY.UF2`) for `.gb`/`.gbc`, `NES.uf2` for `.nes` and `SMS.uf2` (or
-`Master System.uf2`) for `.sms`/`.gg`/`.sg`.
+`Master System.uf2`) for `.sms`/`.gg`/`.sg` and `ZX.uf2` (or `ZX
+Spectrum.uf2`) for `.z80` (48K snapshots).
 
 ## Saved games
 
