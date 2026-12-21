@@ -1053,11 +1053,13 @@ static int sd_init_medium(sd_card_t *pSD) {
     }
 
 #if SD_CRC_ENABLED
-    if (crc_on) {
-        // Enable CRC
-        // int sd_cmd(sd_card_t *pSD, cmdSupported cmd, uint32_t arg, bool
-        // isAcmd, uint32_t *resp)
-        status = sd_cmd(pSD, CMD59_CRC_ON_OFF, 1, false, 0);
+    // Enable CRC. Some cards (seen on a 2 GB standard-capacity card) reject
+    // CMD59 as an illegal command and then send data blocks whose CRC does not
+    // match: check CRCs only when the card accepted CRC mode.
+    crc_on = true;
+    if (sd_cmd(pSD, CMD59_CRC_ON_OFF, 1, false, 0) != SD_BLOCK_DEVICE_ERROR_NONE) {
+        DBG_PRINTF("CRC mode not supported by the card: CRC checks off\r\n");
+        crc_on = false;
     }
 #endif
 
@@ -1115,14 +1117,11 @@ static int sd_init_medium(sd_card_t *pSD) {
         DBG_PRINTF("Card Initialized: Version 1.x Card\r\n");
     }
 
-#if SD_CRC_ENABLED
-    if (!crc_on) {
-        // Disable CRC
-        status = sd_cmd(pSD, CMD59_CRC_ON_OFF, 0, false, 0);
-    }
-#else
+#if !SD_CRC_ENABLED
     status = sd_cmd(pSD, CMD59_CRC_ON_OFF, 0, false, 0);
 #endif
+    // (With SD_CRC_ENABLED, crc_on is only false when the card rejected
+    // CMD59: it is not in CRC mode, and a second CMD59 would fail the same way.)
 
     return status;
 }

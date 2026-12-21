@@ -871,9 +871,20 @@ int main(void)
 	gpio_pull_up(GPIO_START);
 
 	/* Set SPI clock to use high frequency. */
+#if USE_ST7735
+	/* clk_peri = clk_sys (266 MHz), and the SDK is told so: the SD card
+	 * driver's 400 kHz and 12.5 MHz are then real. Telling it 125 MHz (as
+	 * below) ran the card 2.1x too fast, 26.6 MHz, over the SD spec's
+	 * 25 MHz: on breadboard wiring the reads came back corrupted. The
+	 * ST7735 driver sets its own divider (ST7735_SPI_DIV). */
+	clock_configure(clk_peri, 0,
+			CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLK_SYS,
+			clock_get_hz(clk_sys), clock_get_hz(clk_sys));
+#else
 	clock_configure(clk_peri, 0,
 			CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLK_SYS,
 			125 * 1000 * 1000, 125 * 1000 * 1000);
+#endif
 	spi_init(spi0, 30*1000*1000);
 	spi_set_format(spi0, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
 
