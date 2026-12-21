@@ -25,7 +25,7 @@ is built by GitHub Actions (`.github/workflows/handheld.yml`), and a tag like
 * **Faster emulation:** ROM reads, including every instruction fetch, skip the read callback (about 6% faster on Color games).
 * **Automatic frame skip:** if emulation falls behind (heavy double-speed scenes in some Color games), only every other frame is drawn until it catches up. Game speed and sound are kept. SELECT+A is still fast-forward.
 * **ROM loader fixes:** ROMs too big for the flash are refused instead of overwriting the firmware, the flash read-back check works, and the menu and loader no longer overflow the 4 KiB stack.
-* **SD-card boot loader** (`loader/`): keep several games on the SD card (this Game Boy emulator, Doom, ...) and pick one at power-on (hold SELECT). Its list includes the `.gb`/`.gbc` ROMs, which start straight away. Build with `-DHANDHELD_APP=ON` to get the Game Boy `.uf2` for it. See [loader/README.md](loader/README.md).
+* **SD-card boot loader** (`loader/`): keep several games on the SD card (this Game Boy emulator, Doom, ...) and pick one from the list shown at power-on. Its list includes the `.gb`/`.gbc` ROMs, which start straight away. Build with `-DHANDHELD_APP=ON` to get the Game Boy `.uf2` for it. See [loader/README.md](loader/README.md).
 * **Auto-save:** when a game saves (writes its battery RAM), the save is copied to the SD card 1 to 5 seconds later, so switching off or changing games a few seconds after saving doesn't lose it. (Upstream only saved on SELECT+START, which still works.) The sound pauses for a moment while the card is written.
 * **Other emulators and Doom** for the same handheld live in their own forks and go on the SD card next to this one (see the table below and [loader/README.md](loader/README.md)).
 * **Emulator test bench** (`tools/emu-test/`): runs the real firmware on a dual-core RP2040 emulator with a model of the ST7735, checks the SPI protocol, and saves screenshots.
@@ -104,6 +104,8 @@ ST7735 boards label the SPI pins "SCL/SDA", but they are SPI, not I2C. Match the
 
 **SD card:** use the microSD slot on the back of the display module. Its four SD pins go to the Pico's second SPI bus (SPI1) and share nothing with the display, so no separate SD module is needed. Format the card FAT32 and put the games in the root folder.
 
+**Orientation:** the picture is the right way up with the module's SD slot on top. To turn it 180°, build with `-DST7735_MADCTL=0xA8` (see [Display options](#building)).
+
 | Other part | Pin | Pico | Physical pin |
 |---|---|---|---|
 | Buttons UP, DOWN, LEFT, RIGHT | one side | GP2, GP3, GP4, GP5 | 4, 5, 6, 7 |
@@ -128,7 +130,7 @@ Options (pass with `-D`):
 | `PICO_GB_COLOR` | `ON` | Game Boy Color support. `OFF` for the Game Boy-only build (64 KiB ROM cache in RAM) |
 | `ST7735_GB_MODE` | `0` | `0` fit with bars, `1` stretch to full width, `2` crop top and bottom |
 | `ST7735_BAR_COLOR` | `0x0000` | Bar colour, RGB565 (`0x2104` dark grey, `0xFFFF` white) |
-| `ST7735_MADCTL` | `0xA8` | Picture upside down: `0x68`. Red and blue swapped: `0xA0` or `0x60` |
+| `ST7735_MADCTL` | `0x68` | Landscape with the SD slot on top. Upside down: `0xA8`. Red and blue swapped: `0x60` (or `0xA0` upside down) |
 | `ST7735_XOFF`, `ST7735_YOFF` | `0` | Garbage line on an edge (some "green tab" panels): try `1`/`2` |
 | `ST7735_INVERT` | `0` | `1` if colours look like a photo negative |
 | `ST7735_SPI_DIV` | `12` | SPI clock = 266 MHz / this (even). `12` = 22.2 MHz (full speed). Garbled pixels: `18` = 14.8 MHz, within the datasheet spec, about 50 fps. Faster panels: `8` = 33.25 MHz |

@@ -24,16 +24,15 @@ this is a separate implementation under the MIT licence.
    example `Game Boy.uf2`, `NES.uf2`, `SMS.uf2`, `ZX.uf2` and `Doom.uf2`
    (long names are fine), and your ROMs (`.gb`, `.gbc`, `.nes`, `.sms`,
    `.gg`, `.sg`, `.z80`).
-3. Switch on while holding **SELECT**. Choose a game with the D-pad and press
+3. Switch on: the game list appears. Choose a game with the D-pad and press
    **A**. The loader only rewrites the flash sectors that differ, so going back
    to the game that is already installed is quick.
 
 | When | What happens |
 |---|---|
-| Switched on | the installed game starts at once |
-| Switched on holding SELECT | the game list |
+| Switched on | the game list |
+| A (or B) in the list | the game starts |
 | The game asks for it | the game list (Game Boy: SELECT in the ROM list; NES, Master System, ZX Spectrum: hold SELECT+START 2 s; Doom: Quit Game in the menu) |
-| No game installed | the game list |
 
 In the list: **A** installs and starts the selected file, **B** starts the
 installed game as it is, **START** reads the card again.
@@ -120,7 +119,7 @@ cmake --build build-loader          # build-loader/handheld_loader.uf2
 ```
 
 The build fails if the loader grows past 16 KB. The display settings are the
-same as the Game Boy build's: `-DST7735_MADCTL=0x68` and so on.
+same as the Game Boy build's: `-DST7735_MADCTL=0xA8` and so on.
 
 The Game Boy build for the loader:
 

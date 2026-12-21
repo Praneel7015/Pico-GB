@@ -6,14 +6,15 @@
  * a small SD loader in front of apps linked higher in flash follows
  * pondahai/rp2040-retro-loader; this is a separate implementation.
  *
- * Power on: starts the installed app at once, unless SELECT is held, an app
- * asked for the menu (handheld_return_to_menu()), or no app is installed.
+ * Power on: shows the menu. The installed app is started directly only when
+ * the loader itself rebooted to start it (after installing it, or B in the
+ * menu), so an app that resets or asks for the menu also lands here.
  * Menu: lists the .uf2 files in the SD card's root folder. A installs the
  * selected one (only sectors that differ are rewritten) and starts it;
  * B starts the installed app as it is. Game Boy ROMs (.gb, .gbc) are listed
  * too: A installs "Game Boy.uf2", copies the ROM where Pico-GB keeps it
  * (1 MiB into the flash) and asks it to start the game at once. The loader's own 16 KiB are never
- * written, so a bad file can't brick it: hold SELECT and pick another.
+ * written, so a bad file can't brick it: power on and pick another.
  */
 #include <string.h>
 
@@ -463,8 +464,9 @@ int main(void)
     }
     busy_wait_us(2000); /* let the pull-ups settle */
 
-    bool want_menu = pressed(B_SELECT) || (req_ok && req == HH_REQ_MENU);
-    if (!want_menu && app_valid())
+    /* Always the menu at power-on; start the app only when the loader
+     * rebooted to start it (reboot_into_app()). */
+    if (req_ok && req == HH_REQ_BOOT && app_valid())
         start_app();
     menu();
 }
