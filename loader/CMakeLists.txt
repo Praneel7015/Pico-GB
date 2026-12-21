@@ -15,7 +15,7 @@ target_compile_definitions(handheld_loader PRIVATE
         PICO_PANIC_FUNCTION=   # no panic message printing
         PICO_TIME_DEFAULT_ALARM_POOL_DISABLED=1
 )
-# Same panel tuning knobs as the games (pass -DST7735_MADCTL=0xA8 etc.)
+# Same panel tuning knobs as the games (pass -DST7735_MADCTL=0xA0 etc.)
 foreach(V ST7735_MADCTL ST7735_INVERT ST7735_XOFF ST7735_YOFF)
     if (DEFINED ${V})
         target_compile_definitions(handheld_loader PRIVATE ${V}=${${V}})

@@ -15,9 +15,9 @@
  * SDA = SDA/MOSI/DIN, plus CS, RST and LED/BL.
  *
  * Panel tuning (override with -D or before including):
- *   ST7735_MADCTL  memory access control. 0x68 = landscape with the module's SD slot
- *                  on top, BGR (most red-tab 1.8" boards). Upside down: 0xA8. Red and blue
- *                  swapped: toggle bit 0x08 (e.g. 0xA0 / 0x60).
+ *   ST7735_MADCTL  memory access control. 0x60 = landscape with the module's SD slot
+ *                  on top, RGB colour order. Upside down: 0xA0. Red and blue
+ *                  swapped (BGR panels): set bit 0x08 (0x68 / 0xA8).
  *   ST7735_XOFF / ST7735_YOFF  RAM offsets. 0/0 for red/black tab. If you see
  *                  a 1-2 px line of garbage on an edge (green tab), try 1/2.
  *   ST7735_INVERT  1 if colours look like a photo negative (some ST7735S).
@@ -55,7 +55,7 @@
 #define ST7735_SPI spi0
 #endif
 #ifndef ST7735_MADCTL
-#define ST7735_MADCTL 0x68
+#define ST7735_MADCTL 0x60
 #endif
 #ifndef ST7735_XOFF
 #define ST7735_XOFF 0

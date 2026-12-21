@@ -104,7 +104,7 @@ ST7735 boards label the SPI pins "SCL/SDA", but they are SPI, not I2C. Match the
 
 **SD card:** use the microSD slot on the back of the display module. Its four SD pins go to the Pico's second SPI bus (SPI1) and share nothing with the display, so no separate SD module is needed. Format the card FAT32 and put the games in the root folder.
 
-**Orientation:** the picture is the right way up with the module's SD slot on top. To turn it 180°, build with `-DST7735_MADCTL=0xA8` (see [Display options](#building)).
+**Orientation:** the picture is the right way up with the module's SD slot on top. To turn it 180°, build with `-DST7735_MADCTL=0xA0` (see [Display options](#building)).
 
 | Other part | Pin | Pico | Physical pin |
 |---|---|---|---|
@@ -130,7 +130,7 @@ Options (pass with `-D`):
 | `PICO_GB_COLOR` | `ON` | Game Boy Color support. `OFF` for the Game Boy-only build (64 KiB ROM cache in RAM) |
 | `ST7735_GB_MODE` | `0` | `0` fit with bars, `1` stretch to full width, `2` crop top and bottom |
 | `ST7735_BAR_COLOR` | `0x0000` | Bar colour, RGB565 (`0x2104` dark grey, `0xFFFF` white) |
-| `ST7735_MADCTL` | `0x68` | Landscape with the SD slot on top. Upside down: `0xA8`. Red and blue swapped: `0x60` (or `0xA0` upside down) |
+| `ST7735_MADCTL` | `0x60` | Landscape with the SD slot on top. Upside down: `0xA0`. Red and blue swapped (yellow shows as cyan): `0x68` (or `0xA8` upside down) |
 | `ST7735_XOFF`, `ST7735_YOFF` | `0` | Garbage line on an edge (some "green tab" panels): try `1`/`2` |
 | `ST7735_INVERT` | `0` | `1` if colours look like a photo negative |
 | `ST7735_SPI_DIV` | `12` | SPI clock = 266 MHz / this (even). `12` = 22.2 MHz (full speed). Garbled pixels: `18` = 14.8 MHz, within the datasheet spec, about 50 fps. Faster panels: `8` = 33.25 MHz |

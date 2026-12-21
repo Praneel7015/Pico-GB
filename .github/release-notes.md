@@ -1,5 +1,7 @@
 Game Boy and Game Boy Color for the Pico-GB handheld with a 1.8" ST7735 display, plus the SD-card boot loader that runs every game on the handheld (Game Boy, NES, Master System, ZX Spectrum, Doom).
 
+**New in this release:** the picture is the right way up with the display module's SD slot on top; colours are in RGB order (on BGR panels yellow shows as cyan: build with `-DST7735_MADCTL=0x68`); the boot loader shows its game list at every power-on (no more holding SELECT); fixed: the Game Boy couldn't read some SD cards (its SD clock ran 2.1x too fast, at 26.6 MHz), which emptied its ROM list ("Can't load this ROM") and lost saves.
+
 | File | What it is |
 |---|---|
 | `handheld_loader.uf2` | the SD-card boot loader: flash it once with BOOTSEL |
@@ -15,4 +17,4 @@ Wiring, controls and saves: [README](https://github.com/Praneel7015/Pico-GB#read
 
 No games are included: bring your own ROMs.
 
-Built by GitHub Actions from this tag. Tested on an RP2040 emulator with a model of the display; not yet on real hardware, so please report problems in the issues. Written with the help of an AI assistant (Anthropic's Claude).
+Built by GitHub Actions from this tag. Tested on real hardware (a Raspberry Pi Pico on a breadboard with the red 1.8" ST7735 module (microSD slot on the back) and a 2 GB card): the boot loader, Game Boy and Game Boy Color games, and save files written to the card. Please report problems in the issues. Written with the help of an AI assistant (Anthropic's Claude).

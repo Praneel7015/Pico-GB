@@ -119,7 +119,7 @@ cmake --build build-loader          # build-loader/handheld_loader.uf2
 ```
 
 The build fails if the loader grows past 16 KB. The display settings are the
-same as the Game Boy build's: `-DST7735_MADCTL=0xA8` and so on.
+same as the Game Boy build's: `-DST7735_MADCTL=0xA0` and so on.
 
 The Game Boy build for the loader:
 
