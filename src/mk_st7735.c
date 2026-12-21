@@ -15,16 +15,16 @@
  * SDA = SDA/MOSI/DIN, plus CS, RST and LED/BL.
  *
  * Panel tuning (override with -D or before including):
- *   ST7735_MADCTL  memory access control. 0xA8 = landscape, BGR (most red-tab
- *                  1.8" boards). Picture upside down: try 0x68. Red and blue
+ *   ST7735_MADCTL  memory access control. 0x68 = landscape with the module's SD slot
+ *                  on top, BGR (most red-tab 1.8" boards). Upside down: 0xA8. Red and blue
  *                  swapped: toggle bit 0x08 (e.g. 0xA0 / 0x60).
  *   ST7735_XOFF / ST7735_YOFF  RAM offsets. 0/0 for red/black tab. If you see
  *                  a 1-2 px line of garbage on an edge (green tab), try 1/2.
  *   ST7735_INVERT  1 if colours look like a photo negative (some ST7735S).
  *   ST7735_SPI_DIV SPI clock = clk_peri / ST7735_SPI_DIV (even, >= 2).
- *                  Pico-GB runs clk_peri = clk_sys = 266 MHz, but tells the
- *                  SDK it is 125 MHz, so spi_init(30 MHz) really gives
- *                  44 MHz. The divider is set here directly instead:
+ *                  Pico-GB runs clk_peri = clk_sys = 266 MHz (the ILI9225
+ *                  build tells the SDK 125 MHz, so its SPI speeds come out
+ *                  2.1x higher). The divider is set here directly instead:
  *                  12 = 22.2 MHz (default), 8 = 33.25 MHz, 18 = 14.8 MHz.
  *                  The ST7735 datasheet rates the write cycle at 66 ns
  *                  (15 MHz); most modules run faster. 12 keeps 60 fps.
@@ -55,7 +55,7 @@
 #define ST7735_SPI spi0
 #endif
 #ifndef ST7735_MADCTL
-#define ST7735_MADCTL 0xA8
+#define ST7735_MADCTL 0x68
 #endif
 #ifndef ST7735_XOFF
 #define ST7735_XOFF 0

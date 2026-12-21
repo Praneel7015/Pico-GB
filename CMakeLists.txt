@@ -12,10 +12,10 @@ add_subdirectory(ext/FatFs_SPI build)
 
 option(PICO_GB_COLOR "Game Boy Color support (Peanut-GB CGB extension)" ON)
 option(USE_ST7735 "Build for a 1.8in ST7735 128x160 instead of the ILI9225" OFF)
-# ST7735 tuning, e.g. cmake -DUSE_ST7735=ON -DST7735_GB_MODE=1 -DST7735_MADCTL=0x68
+# ST7735 tuning, e.g. cmake -DUSE_ST7735=ON -DST7735_GB_MODE=1 -DST7735_MADCTL=0xA8
 set(ST7735_GB_MODE   0      CACHE STRING "0 fit with bars, 1 stretch, 2 crop")
 set(ST7735_BAR_COLOR 0x0000 CACHE STRING "RGB565 colour of the bars")
-set(ST7735_MADCTL    0xA8   CACHE STRING "Orientation/colour order: 0xA8, 0x68, 0xA0, 0x60")
+set(ST7735_MADCTL    0x68   CACHE STRING "Orientation/colour order: 0x68 (SD slot up), 0xA8 (SD slot down), 0x60, 0xA0")
 set(ST7735_XOFF      0      CACHE STRING "Column offset (green-tab panels: 1 or 2)")
 set(ST7735_YOFF      0      CACHE STRING "Row offset (green-tab panels: 1 or 2)")
 set(ST7735_INVERT    0      CACHE STRING "1 if colours look inverted")

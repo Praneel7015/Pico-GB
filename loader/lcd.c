@@ -21,7 +21,7 @@
 #define PIN_RST  21
 #define PIN_BL   22
 #ifndef ST7735_MADCTL
-#define ST7735_MADCTL 0xA8
+#define ST7735_MADCTL 0x68
 #endif
 #ifndef ST7735_INVERT
 #define ST7735_INVERT 0
